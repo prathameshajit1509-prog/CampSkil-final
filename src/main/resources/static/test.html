@@ -176,6 +176,43 @@
                         </form>
                         <p class="text-center text-sm text-cs-muted mt-6">Already have an account? <button type="button" id="toLoginBtn" class="text-cs-mint font-semibold hover:underline">Log in</button></p>
                     </div>
+
+                    <!-- OTP VERIFICATION VIEW -->
+                    <div id="otpView" class="hidden">
+                        <div class="text-center mb-6">
+                            <div class="w-12 h-12 mx-auto rounded-full bg-cs-mint/10 border border-cs-mint/30 flex items-center justify-center text-cs-mint text-xl mb-3">
+                                <i class="fa-solid fa-envelope-open-text"></i>
+                            </div>
+                            <h3 id="otpTitle" class="text-xl font-semibold text-cs-text mb-1">Verify Your Email</h3>
+                            <p class="text-xs text-cs-muted">We have sent a 6-digit verification code to</p>
+                            <p id="otpTargetEmail" class="text-sm font-semibold text-cs-mint mt-1 break-all"></p>
+                        </div>
+                        
+                        <form id="formOtp" class="flex flex-col gap-4" onsubmit="event.preventDefault();">
+                            <div>
+                                <input type="text" id="otpCodeInput" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="• • • • • •" required autocomplete="one-time-code" class="w-full py-3 px-3 rounded-lg text-center text-xl sm:text-2xl font-bold tracking-[6px] sm:tracking-[8px] font-mono text-cs-mint bg-cs-elevated border border-cs-border focus:outline-none focus:border-cs-mint transition-colors">
+                            </div>
+                            
+                            <div id="otpErrorBox" class="hidden bg-red-500/10 border border-red-500/30 text-red-400 text-xs py-2 px-3 rounded-lg text-center font-medium"></div>
+                            <div id="otpSuccessBox" class="hidden bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs py-2 px-3 rounded-lg text-center font-medium"></div>
+                            
+                            <button type="submit" id="btnVerifyOtp" class="w-full bg-cs-mint hover:bg-cs-mint-hover text-[#0B1113] font-bold py-3 rounded-lg text-sm transition-all shadow-[0_0_15px_rgba(72,176,202,0.3)] flex items-center justify-center gap-2">
+                                <span>Verify &amp; Continue</span>
+                                <i class="fa-solid fa-arrow-right text-xs"></i>
+                            </button>
+                            
+                            <div class="flex items-center justify-between text-xs text-cs-muted px-1 mt-1">
+                                <span id="otpCountdown">Expires in <strong id="otpTimerText" class="text-cs-text">05:00</strong></span>
+                                <button type="button" id="btnResendOtp" class="text-cs-mint hover:underline font-semibold disabled:opacity-40 disabled:hover:no-underline" disabled>Resend Code</button>
+                            </div>
+                            
+                            <p class="text-center text-xs text-cs-muted mt-4 flex items-center justify-center gap-3">
+                                <button type="button" id="toLoginFromOtp" class="text-cs-muted hover:text-cs-text font-medium"><i class="fa-solid fa-arrow-left mr-1"></i> Back to Login</button>
+                                <span>•</span>
+                                <button type="button" id="toRegisterFromOtp" class="text-cs-mint font-semibold hover:underline">Change details</button>
+                            </p>
+                        </form>
+                    </div>
                 </div>
             </div>
             
@@ -211,9 +248,18 @@
         try { return JSON.parse(localStorage.getItem(key)) || []; } 
         catch (e) { return []; }
     }
-    const getStudents = () => safeGetItem('cc_students');
+    const getStudents = () => safeGetItem('cc_students').filter(s => !(s.enrollment === 'GOOGLE_AUTH' && !s.password));
     const getAdmins = () => safeGetItem('cc_admins');
     const getTpos = () => safeGetItem('cc_tpos');
+
+    // Clean out any legacy auto-created Google dummy users stored from earlier builds
+    (function purgeLegacyAutoGoogleUsers() {
+        const raw = safeGetItem('cc_students');
+        const cleaned = raw.filter(s => !(s.enrollment === 'GOOGLE_AUTH' && !s.password));
+        if (cleaned.length !== raw.length) {
+            localStorage.setItem('cc_students', JSON.stringify(cleaned));
+        }
+    })();
 
     function showDashboard(role, details = {}) {
         localStorage.setItem('cc_session', 'active');
@@ -222,32 +268,69 @@
         window.location.href = 'dashboard.html';
     }
 
-    window.handleGoogleLogin = function(response) {
+    window.handleGoogleLogin = async function(response) {
         try {
             if (!response || !response.credential) return;
             let payloadBase64 = response.credential.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
             let decodedPayload = JSON.parse(atob(payloadBase64 + '='.repeat((4 - (payloadBase64.length % 4)) % 4)));
             let googleEmail = decodedPayload.email.toLowerCase().trim();
-            
+
             if (googleEmail === 'prathameshajit1509@gmail.com') {
                 let admins = getAdmins();
                 let superAdmin = admins.find(a => a.email === googleEmail);
                 if (!superAdmin) {
-                    showCustomAlert("Setup Required", "Please log in normally first to set your password.", "error"); 
+                    showCustomAlert("Account Not Found", "This account does not exist yet. Please create an account first.", "error");
                     return;
                 }
-                showDashboard("Super Admin", { "Name": superAdmin.name, "Email": superAdmin.email, "Role": superAdmin.role });
+                await window.sendLoginOtpAndOpen(superAdmin, "Super Admin", { "Name": superAdmin.name, "Email": superAdmin.email, "Role": superAdmin.role });
                 return;
             }
-            
+
+            let tpos = getTpos();
+            let tpoMatch = tpos.find(t => t.email === googleEmail);
+            if (tpoMatch) {
+                if (tpoMatch.status === 'pending') {
+                    showCustomAlert("Pending Approval", "Your TPO account has not been approved yet.", "error");
+                    return;
+                }
+                await window.sendLoginOtpAndOpen(tpoMatch, "TPO", { "Name": tpoMatch.name, "Email": tpoMatch.email, "College UID": tpoMatch.uid });
+                return;
+            }
+
             let students = getStudents();
             let studentMatch = students.find(s => s.email === googleEmail);
             if (studentMatch) {
-                showDashboard("Student", { "Name": studentMatch.name, "Email": studentMatch.email, "Dept": studentMatch.dept, "CGPA": studentMatch.cgpa, "Enroll ID": studentMatch.enrollment });
-                return; 
+                await window.sendLoginOtpAndOpen(studentMatch, "Student", { "Name": studentMatch.name, "Email": studentMatch.email, "Dept": studentMatch.dept || "", "CGPA": studentMatch.cgpa || "", "Enroll ID": studentMatch.enrollment || "" });
+                return;
             }
-            showCustomAlert("Not Found", "Account not found. Please register first.", "error");
-        } catch (error) { console.error("Google Login Error:", error); }
+
+            // Also check backend database in case the account exists in DB but not in this browser's localStorage
+            try {
+                const res = await fetch('/api/users');
+                if (res.ok) {
+                    const dbUsers = await res.json();
+                    const dbMatch = dbUsers.find(u => u.email && u.email.toLowerCase().trim() === googleEmail && u.password !== 'OAUTH_GOOGLE_USER');
+                    if (dbMatch) {
+                        const userObj = {
+                            id: dbMatch.id,
+                            name: dbMatch.fullName || "Student",
+                            email: dbMatch.email,
+                            dept: dbMatch.branch || "",
+                            cgpa: dbMatch.cgpa || ""
+                        };
+                        await window.sendLoginOtpAndOpen(userObj, "Student", { "Name": userObj.name, "Email": userObj.email, "Dept": userObj.dept, "CGPA": userObj.cgpa });
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.warn("Backend user lookup error:", e);
+            }
+
+            showCustomAlert("Account Not Found", `No CampSkil account exists for ${googleEmail}. Please create an account first.`, "error");
+        } catch (error) { 
+            console.error("Google Login Error:", error); 
+            showCustomAlert("Authentication Error", "Could not complete Google Sign-in. Please try again.", "error");
+        }
     };
 
     document.addEventListener("DOMContentLoaded", () => {
@@ -286,9 +369,86 @@
             });
         }
         
-        const loginView = document.getElementById('loginView'), registerView = document.getElementById('registerView');
-        document.getElementById('toRegisterBtn').addEventListener('click', () => { loginView.classList.add('hidden'); registerView.classList.remove('hidden'); });
-        document.getElementById('toLoginBtn').addEventListener('click', () => { registerView.classList.add('hidden'); loginView.classList.remove('hidden'); });
+        const loginView = document.getElementById('loginView'), registerView = document.getElementById('registerView'), otpView = document.getElementById('otpView');
+        document.getElementById('toRegisterBtn').addEventListener('click', () => { loginView.classList.add('hidden'); if(otpView) otpView.classList.add('hidden'); registerView.classList.remove('hidden'); });
+        document.getElementById('toLoginBtn').addEventListener('click', () => { registerView.classList.add('hidden'); if(otpView) otpView.classList.add('hidden'); loginView.classList.remove('hidden'); });
+        
+        const toRegisterFromOtp = document.getElementById('toRegisterFromOtp');
+        if (toRegisterFromOtp) {
+            toRegisterFromOtp.addEventListener('click', () => {
+                if (otpTimerInterval) clearInterval(otpTimerInterval);
+                if (otpView) otpView.classList.add('hidden');
+                registerView.classList.remove('hidden');
+            });
+        }
+
+        const toLoginFromOtp = document.getElementById('toLoginFromOtp');
+        if (toLoginFromOtp) {
+            toLoginFromOtp.addEventListener('click', () => {
+                if (otpTimerInterval) clearInterval(otpTimerInterval);
+                if (otpView) otpView.classList.add('hidden');
+                loginView.classList.remove('hidden');
+            });
+        }
+
+        let pendingUser = null;
+        let pendingRole = "Student";
+        let pendingDetails = null;
+        let otpTimerInterval = null;
+
+        function startOtpCountdown(durationSeconds = 300) {
+            if (otpTimerInterval) clearInterval(otpTimerInterval);
+            const timerText = document.getElementById('otpTimerText');
+            const resendBtn = document.getElementById('btnResendOtp');
+            if (!timerText || !resendBtn) return;
+
+            resendBtn.disabled = true;
+            let remaining = durationSeconds;
+
+            function updateDisplay() {
+                const m = Math.floor(remaining / 60).toString().padStart(2, '0');
+                const s = (remaining % 60).toString().padStart(2, '0');
+                timerText.textContent = `${m}:${s}`;
+                if (remaining <= 0) {
+                    clearInterval(otpTimerInterval);
+                    timerText.textContent = "00:00";
+                    resendBtn.disabled = false;
+                }
+                remaining--;
+            }
+            updateDisplay();
+            otpTimerInterval = setInterval(updateDisplay, 1000);
+        }
+
+        function openOtpView(user, role = "Student", details = null, title = "Verify Your Email") {
+            pendingUser = user;
+            pendingRole = role;
+            pendingDetails = details || {
+                "Name": user.name || "Student",
+                "Email": user.email,
+                "Dept": user.dept || "CSE",
+                "CGPA": user.cgpa || "8.5",
+                "Enroll ID": user.enrollment || ""
+            };
+
+            const titleEl = document.getElementById('otpTitle');
+            if (titleEl) titleEl.textContent = title;
+
+            document.getElementById('otpTargetEmail').textContent = user.email;
+            const codeInput = document.getElementById('otpCodeInput');
+            if (codeInput) codeInput.value = '';
+            const errBox = document.getElementById('otpErrorBox');
+            const succBox = document.getElementById('otpSuccessBox');
+            if (errBox) errBox.classList.add('hidden');
+            if (succBox) succBox.classList.add('hidden');
+
+            loginView.classList.add('hidden');
+            registerView.classList.add('hidden');
+            if (otpView) otpView.classList.remove('hidden');
+
+            startOtpCountdown(300);
+            setTimeout(() => { if (codeInput) codeInput.focus(); }, 150);
+        }
         
         function switchTab(activeId) {
             const tabs = [{ id: 'tabStudent', formId: 'formStudent' }, { id: 'tabTpo', formId: 'formTpo' }];
@@ -316,13 +476,46 @@
         if (tpoNameInput) tpoNameInput.addEventListener('input', function() { this.value = this.value.replace(/[^a-zA-Z\s]/g, ''); });
         if (tpoUidInput) tpoUidInput.addEventListener('input', function() { this.value = this.value.replace(/[^0-9]/g, ''); });
 
+        window.sendLoginOtpAndOpen = async function(user, role, details, submitBtn = null, origBtnHtml = '') {
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Sending OTP...';
+            }
+            try {
+                const otpRes = await fetch('/api/auth/otp/send', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: user.email })
+                });
+                if (!otpRes.ok) {
+                    const data = await otpRes.json().catch(() => ({}));
+                    throw new Error(data.error || "Failed to dispatch verification code");
+                }
+            } catch(err) {
+                showCustomAlert("OTP Delivery Failed", err.message || "Failed to send verification code. Please check your network and try again.", "error");
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = origBtnHtml;
+                }
+                return;
+            }
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = origBtnHtml;
+            }
+            openOtpView(user, role, details, "Verify Your Login");
+        };
+
         const formLogin = document.getElementById('formLogin');
         if (formLogin) {
             formLogin.addEventListener('submit', async (e) => {
                 e.preventDefault(); 
                 let loginEmail = document.getElementById('loginEmail').value.toLowerCase().trim();
                 let loginPass = document.getElementById('loginPassword').value; 
-                
+                const loginSubmitBtn = formLogin.querySelector('button[type="submit"]');
+                const origLoginBtnHtml = loginSubmitBtn ? loginSubmitBtn.innerHTML : '';
+                const sendLoginOtpAndOpen = (user, role, details) => window.sendLoginOtpAndOpen(user, role, details, loginSubmitBtn, origLoginBtnHtml);
+
                 if (loginEmail === 'prathameshajit1509@gmail.com') {
                     let admins = getAdmins();
                     let superAdmin = admins.find(a => a.email === loginEmail);
@@ -335,7 +528,7 @@
                         showCustomAlert("Access Denied", "Incorrect Developer Password!", "error"); 
                         return;
                     }
-                    showDashboard("Super Admin", { "Name": superAdmin.name, "Email": superAdmin.email, "Role": superAdmin.role });
+                    await sendLoginOtpAndOpen(superAdmin, "Super Admin", { "Name": superAdmin.name, "Email": superAdmin.email, "Role": superAdmin.role });
                     return; 
                 }
                 
@@ -344,7 +537,7 @@
                 if (tpoMatch) {
                     if (tpoMatch.password !== loginPass) { showCustomAlert("Access Denied", "Incorrect TPO Password!", "error"); return; }
                     if (tpoMatch.status === 'pending') { showCustomAlert("Pending Approval", "Your TPO account has not been approved yet.", "error"); return; }
-                    showDashboard("TPO", { "Name": tpoMatch.name, "Email": tpoMatch.email, "College UID": tpoMatch.uid });
+                    await sendLoginOtpAndOpen(tpoMatch, "TPO", { "Name": tpoMatch.name, "Email": tpoMatch.email, "College UID": tpoMatch.uid });
                     return;
                 }
                 
@@ -352,12 +545,16 @@
                 let studentMatch = students.find(s => s.email === loginEmail);
                 if (studentMatch) {
                     if (studentMatch.password !== loginPass) { showCustomAlert("Access Denied", "Incorrect Password!", "error"); return; }
-                    showDashboard("Student", { "Name": studentMatch.name, "Email": studentMatch.email, "Dept": studentMatch.dept, "CGPA": studentMatch.cgpa, "Enroll ID": studentMatch.enrollment });
+                    await sendLoginOtpAndOpen(studentMatch, "Student", { "Name": studentMatch.name, "Email": studentMatch.email, "Dept": studentMatch.dept, "CGPA": studentMatch.cgpa, "Enroll ID": studentMatch.enrollment });
                     return; 
                 }
 
                 // Check backend database
                 try {
+                    if (loginSubmitBtn) {
+                        loginSubmitBtn.disabled = true;
+                        loginSubmitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Checking...';
+                    }
                     const res = await fetch('/api/users/login', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -365,14 +562,18 @@
                     });
                     if (res.ok) {
                         const u = await res.json();
-                        showDashboard("Student", { "Name": u.name, "Email": u.email, "Dept": u.dept, "CGPA": u.cgpa });
+                        await sendLoginOtpAndOpen(u, "Student", { "Name": u.name, "Email": u.email, "Dept": u.dept, "CGPA": u.cgpa });
                         return;
                     }
                 } catch(err) {
                     console.warn("Backend auth check error:", err);
                 }
                 
-                showCustomAlert("Not Found", "Account not found. Please check your email or register.", "error");
+                if (loginSubmitBtn) {
+                    loginSubmitBtn.disabled = false;
+                    loginSubmitBtn.innerHTML = origLoginBtnHtml;
+                }
+                showCustomAlert("Not Found", "Account not found or password incorrect.", "error");
             });
         }
         
@@ -405,9 +606,14 @@
                 
                 if (duplicateErrors.length > 0) { studentErrorBox.textContent = "Duplicate: " + duplicateErrors.join(", "); studentErrorBox.classList.remove('hidden'); return; }
                 
-                // Save to backend database
+                // Save to backend database & send OTP
+                const submitBtn = formStudent.querySelector('button[type="submit"]');
+                const originalBtnHtml = submitBtn.innerHTML;
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Sending OTP...';
+
                 try {
-                    await fetch('/api/users/register', {
+                    const regRes = await fetch('/api/users/register', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({
@@ -420,19 +626,153 @@
                             degree: 'B.Tech'
                         })
                     });
+                    if (regRes.status === 409) {
+                        studentErrorBox.textContent = "Email is already registered. Please log in.";
+                        studentErrorBox.classList.remove('hidden');
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = originalBtnHtml;
+                        return;
+                    }
                 } catch(err) {
                     console.warn('Backend DB sync error:', err);
                 }
 
+                // Dispatch OTP email
+                try {
+                    const otpRes = await fetch('/api/auth/otp/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: studentEmail })
+                    });
+                    if (!otpRes.ok) {
+                        const data = await otpRes.json().catch(() => ({}));
+                        throw new Error(data.error || "Failed to dispatch verification code");
+                    }
+                } catch(err) {
+                    studentErrorBox.textContent = err.message || "Failed to send OTP email. Please try again.";
+                    studentErrorBox.classList.remove('hidden');
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalBtnHtml;
+                    return;
+                }
+
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = originalBtnHtml;
+
                 const newUser = { 
                     id: Date.now(), name: studentName, email: studentEmail, password: studentPass, 
                     dept: studentDept, cgpa: studentCgpa, 
-                    phone: phoneVal, enrollment: enrollVal 
+                    phone: phoneVal, enrollment: enrollVal,
+                    emailVerified: false
                 };
                 
-                students.push(newUser); 
-                localStorage.setItem('cc_students', JSON.stringify(students));
-                showDashboard("Student", { "Name": newUser.name, "Email": newUser.email, "Dept": newUser.dept, "CGPA": newUser.cgpa, "Enroll ID": newUser.enrollment });
+                openOtpView(newUser, "Student", { "Name": newUser.name, "Email": newUser.email, "Dept": newUser.dept, "CGPA": newUser.cgpa, "Enroll ID": newUser.enrollment }, "Verify Your Email");
+            });
+        }
+
+        // ---------- OTP Verification Handlers ----------
+        const formOtp = document.getElementById('formOtp');
+        if (formOtp) {
+            formOtp.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                if (!pendingUser) return;
+
+                const codeInput = document.getElementById('otpCodeInput');
+                const code = (codeInput ? codeInput.value : '').trim();
+                const errBox = document.getElementById('otpErrorBox');
+                const succBox = document.getElementById('otpSuccessBox');
+                const verifyBtn = document.getElementById('btnVerifyOtp');
+
+                if (errBox) errBox.classList.add('hidden');
+                if (succBox) succBox.classList.add('hidden');
+
+                if (code.length !== 6) {
+                    if (errBox) {
+                        errBox.textContent = "Please enter the complete 6-digit code.";
+                        errBox.classList.remove('hidden');
+                    }
+                    return;
+                }
+
+                verifyBtn.disabled = true;
+                const originalBtnText = verifyBtn.innerHTML;
+                verifyBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Verifying...';
+
+                try {
+                    const res = await fetch('/api/auth/otp/verify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: pendingUser.email, code: code })
+                    });
+
+                    if (!res.ok) {
+                        const data = await res.json().catch(() => ({}));
+                        throw new Error(data.error || "Invalid or expired verification code");
+                    }
+
+                    if (succBox) {
+                        succBox.textContent = "✓ Code verified successfully! Redirecting...";
+                        succBox.classList.remove('hidden');
+                    }
+
+                    if (pendingUser && pendingRole === "Student") {
+                        pendingUser.emailVerified = true;
+                        let students = getStudents().filter(s => s.email !== pendingUser.email);
+                        students.push(pendingUser);
+                        localStorage.setItem('cc_students', JSON.stringify(students));
+                    }
+
+                    if (otpTimerInterval) clearInterval(otpTimerInterval);
+
+                    setTimeout(() => {
+                        showDashboard(pendingRole, pendingDetails);
+                    }, 800);
+                } catch(err) {
+                    if (errBox) {
+                        errBox.textContent = err.message || "Verification failed. Please try again.";
+                        errBox.classList.remove('hidden');
+                    }
+                    verifyBtn.disabled = false;
+                    verifyBtn.innerHTML = originalBtnText;
+                }
+            });
+        }
+
+        const btnResendOtp = document.getElementById('btnResendOtp');
+        if (btnResendOtp) {
+            btnResendOtp.addEventListener('click', async () => {
+                if (!pendingUser) return;
+                btnResendOtp.disabled = true;
+                btnResendOtp.textContent = "Sending...";
+                const errBox = document.getElementById('otpErrorBox');
+                const succBox = document.getElementById('otpSuccessBox');
+                if (errBox) errBox.classList.add('hidden');
+                if (succBox) succBox.classList.add('hidden');
+
+                try {
+                    const res = await fetch('/api/auth/otp/send', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: pendingUser.email })
+                    });
+                    if (res.ok) {
+                        startOtpCountdown(300);
+                        if (succBox) {
+                            succBox.textContent = "A fresh 6-digit code has been sent to your email!";
+                            succBox.classList.remove('hidden');
+                            setTimeout(() => succBox.classList.add('hidden'), 5000);
+                        }
+                    } else {
+                        throw new Error("Could not send code");
+                    }
+                } catch(err) {
+                    btnResendOtp.disabled = false;
+                    btnResendOtp.textContent = "Resend Code";
+                    if (errBox) {
+                        errBox.textContent = "Failed to resend code. Please try again in a moment.";
+                        errBox.classList.remove('hidden');
+                    }
+                }
             });
         }
         

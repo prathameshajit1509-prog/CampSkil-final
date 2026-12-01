@@ -23,7 +23,7 @@ public class PdfGeneratorService {
             Font titleFont = FontFactory.getFont(FontFactory.HELVETICA_BOLD, 16);
             Font bodyFont = FontFactory.getFont(FontFactory.HELVETICA, 12);
 
-            document.add(new Paragraph("Campus Connect - Placement Drive Report", titleFont));
+            document.add(new Paragraph("CampSkil - Placement Drive Report", titleFont));
             document.add(new Paragraph("----------------------------------------------------------------", bodyFont));
             document.add(new Paragraph("Company Name: " + drive.getCompanyName(), bodyFont));
             document.add(new Paragraph("Job Profile: " + drive.getJobProfile(), bodyFont));

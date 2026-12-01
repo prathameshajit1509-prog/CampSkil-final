@@ -60,6 +60,13 @@ public class User {
     @Column(columnDefinition = "TEXT")
     private String projectsDescription;
 
+    // ---------- Verification ----------
+    @Column(nullable = false)
+    private boolean emailVerified = false;
+
+    public boolean isEmailVerified() { return emailVerified; }
+    public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+
     // ---------- equals / hashCode (id-based, JPA-safe) ----------
     @Override
     public boolean equals(Object o) {

@@ -67,7 +67,8 @@ public class DemoDataLoader implements CommandLineRunner {
             demoStudent.setCgpa(8.8);
             demoStudent.setGraduationYear(2026);
             demoStudent.setTechnicalSkills("Java, Spring Boot, MySQL, React");
-            demoStudent.setProjectsDescription("CampusConnect placement management system");
+            demoStudent.setProjectsDescription("CampSkil placement management system");
+            demoStudent.setEmailVerified(true);
             demoStudent.setRoles(Set.of(studentRole));
             users.save(demoStudent);
 
@@ -77,6 +78,7 @@ public class DemoDataLoader implements CommandLineRunner {
             demoAdmin.setFullName("Super Admin");
             demoAdmin.setPhoneNumber("9876543211");
             demoAdmin.setDegree("Administration");
+            demoAdmin.setEmailVerified(true);
             demoAdmin.setRoles(Set.of(adminRole));
             users.save(demoAdmin);
         }

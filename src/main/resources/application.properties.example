@@ -1,14 +1,14 @@
 spring.application.name=CampusConnect
 server.port=${PORT:8080}
 
-# H2 In-Memory Database (Zero setup - no MySQL needed!)
+# H2 In-Memory Database
 spring.datasource.url=jdbc:h2:mem:campus_connect;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE
 spring.datasource.driverClassName=org.h2.Driver
 spring.datasource.username=sa
 spring.datasource.password=
 spring.jpa.database-platform=org.hibernate.dialect.H2Dialect
 
-# H2 Web Console (accessible at http://localhost:8080/h2-console)
+# H2 Web Console
 spring.h2.console.enabled=true
 spring.h2.console.path=/h2-console
 
@@ -17,8 +17,13 @@ spring.jpa.hibernate.ddl-auto=update
 spring.jpa.open-in-view=false
 spring.jpa.show-sql=false
 
-# --- If you want to switch back to MySQL in the future, uncomment below: ---
-# spring.datasource.url=jdbc:mysql://localhost:3306/campus_connect?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-# spring.datasource.username=root
-# spring.datasource.password=
-# spring.datasource.driverClassName=com.mysql.cj.jdbc.Driver
+# --- Gmail SMTP (OTP Email) ---
+# Replace with your own Gmail and 16-character Google App Password
+spring.mail.host=smtp.gmail.com
+spring.mail.port=587
+spring.mail.username=your.email@gmail.com
+spring.mail.password=your-16-char-app-password
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+spring.mail.properties.mail.smtp.starttls.required=true
+spring.mail.from=your.email@gmail.com
