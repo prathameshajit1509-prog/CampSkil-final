@@ -60,12 +60,23 @@ public class User {
     @Column(columnDefinition = "TEXT")
     private String projectsDescription;
 
-    // ---------- Verification ----------
+    // ---------- Verification & Role Metadata ----------
     @Column(nullable = false)
     private boolean emailVerified = false;
 
+    private String collegeUid;
+
+    @Column(nullable = false)
+    private String accountStatus = "APPROVED";
+
     public boolean isEmailVerified() { return emailVerified; }
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }
+
+    public String getCollegeUid() { return collegeUid; }
+    public void setCollegeUid(String collegeUid) { this.collegeUid = collegeUid; }
+
+    public String getAccountStatus() { return accountStatus; }
+    public void setAccountStatus(String accountStatus) { this.accountStatus = accountStatus; }
 
     // ---------- equals / hashCode (id-based, JPA-safe) ----------
     @Override

@@ -6,9 +6,11 @@ import com.campusconnect.service.OtpService;
 import com.campusconnect.service.PdfGeneratorService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.*;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.*;
 
 @RestController
@@ -21,15 +23,20 @@ public class CampusController {
     private final UserRepository users;
     private final RoleRepository roleRepo;
     private final OtpService otpService;
+    private final DriveApplicationRepository applications;
+    private final TpoNoticeRepository notices;
 
     public CampusController(DriveRepository d, JobRoleRepository r, PdfGeneratorService p,
-                            UserRepository u, RoleRepository roleRepo, OtpService otpService) {
+                            UserRepository u, RoleRepository roleRepo, OtpService otpService,
+                            DriveApplicationRepository applications, TpoNoticeRepository notices) {
         this.drives = d;
         this.roles = r;
         this.pdf = p;
         this.users = u;
         this.roleRepo = roleRepo;
         this.otpService = otpService;
+        this.applications = applications;
+        this.notices = notices;
     }
 
     @GetMapping("/health")
@@ -68,7 +75,6 @@ public class CampusController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .body(Map.of("error", "Invalid or expired OTP"));
         }
-        // Mark the user as email-verified in DB (if they already registered)
         users.findByEmail(email.toLowerCase().trim()).ifPresent(u -> {
             u.setEmailVerified(true);
             users.save(u);
@@ -76,31 +82,59 @@ public class CampusController {
         return ResponseEntity.ok(Map.of("message", "Email verified successfully"));
     }
 
-    // ---------- Users Endpoints ----------
+    private String asNullableString(Object val) {
+        if (val == null) return null;
+        String s = val.toString().trim();
+        return s.isEmpty() ? null : s;
+    }
+
+    // ---------- Users & TPO Auth Endpoints ----------
     @GetMapping("/users")
-    public List<User> getUsers() {
-        return users.findAll();
+    public List<Map<String, Object>> getUsers() {
+        return users.findAll().stream().map(u -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", u.getId());
+            m.put("email", u.getEmail());
+            m.put("fullName", u.getFullName() != null ? u.getFullName() : "");
+            m.put("phoneNumber", u.getPhoneNumber() != null ? u.getPhoneNumber() : "");
+            m.put("degree", u.getDegree() != null ? u.getDegree() : "");
+            m.put("branch", u.getBranch() != null ? u.getBranch() : "");
+            m.put("cgpa", u.getCgpa());
+            m.put("collegeUid", u.getCollegeUid() != null ? u.getCollegeUid() : "");
+            m.put("accountStatus", u.getAccountStatus());
+            m.put("emailVerified", u.isEmailVerified());
+            m.put("oauthDummy", "OAUTH_GOOGLE_USER".equals(u.getPassword()));
+            m.put("roles", u.getRoles().stream().map(Role::getName).toList());
+            return m;
+        }).toList();
     }
 
     @PostMapping("/users/register")
     public ResponseEntity<?> registerUser(@RequestBody Map<String, Object> payload) {
-        String email = (String) payload.get("email");
-        if (email == null || email.isBlank()) {
+        String email = asNullableString(payload.get("email"));
+        if (email == null) {
             return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
         }
-        email = email.toLowerCase().trim();
+        email = email.toLowerCase();
         if (users.findByEmail(email).isPresent()) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Email already registered"));
         }
 
+        String phone = asNullableString(payload.containsKey("phone") ? payload.get("phone") : payload.get("phoneNumber"));
+        if (phone == null || !phone.matches("^[0-9+\\-\\s]{7,15}$")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Valid phone number is required"));
+        }
+
         User u = new User();
         u.setEmail(email);
-        u.setPassword((String) payload.getOrDefault("password", ""));
-        u.setFullName((String) payload.getOrDefault("name", payload.get("fullName")));
-        u.setPhoneNumber((String) payload.getOrDefault("phone", payload.get("phoneNumber")));
-        u.setBranch((String) payload.getOrDefault("dept", payload.get("branch")));
-        u.setDegree((String) payload.getOrDefault("degree", "B.Tech"));
-        u.setEmailVerified(false); // must verify via OTP
+        u.setPassword(Optional.ofNullable(asNullableString(payload.get("password"))).orElse(""));
+        u.setFullName(asNullableString(payload.containsKey("name") ? payload.get("name") : payload.get("fullName")));
+        u.setPhoneNumber(phone);
+        u.setBranch(asNullableString(payload.containsKey("dept") ? payload.get("dept") : payload.get("branch")));
+        u.setDegree(Optional.ofNullable(asNullableString(payload.get("degree"))).orElse("B.Tech"));
+        u.setCollegeUid(asNullableString(payload.containsKey("enrollment") ? payload.get("enrollment") : payload.get("collegeUid")));
+        u.setAccountStatus("APPROVED");
+        u.setEmailVerified(false);
 
         Object cgpaObj = payload.get("cgpa");
         if (cgpaObj != null && !cgpaObj.toString().isBlank()) {
@@ -121,6 +155,47 @@ public class CampusController {
         ));
     }
 
+    @PostMapping("/tpo/register")
+    public ResponseEntity<?> registerTpo(@RequestBody Map<String, String> payload) {
+        String email = payload.get("email");
+        String uid = payload.get("uid");
+        if (email == null || email.isBlank() || uid == null || uid.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Email and College TPO UID are required"));
+        }
+        email = email.toLowerCase().trim();
+        String trimmedUid = uid.trim();
+
+        if (users.findByEmail(email).isPresent()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Email is already registered"));
+        }
+        boolean uidExists = users.findAll().stream()
+            .anyMatch(u -> u.getCollegeUid() != null && u.getCollegeUid().equalsIgnoreCase(trimmedUid));
+        if (uidExists) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "This College UID is already registered"));
+        }
+
+        User u = new User();
+        u.setEmail(email);
+        u.setPassword(payload.getOrDefault("password", ""));
+        u.setFullName(payload.getOrDefault("name", "TPO Officer"));
+        u.setCollegeUid(trimmedUid);
+        u.setDegree("Placement Cell");
+        u.setBranch("Administration");
+        u.setAccountStatus("PENDING");
+        u.setEmailVerified(false);
+
+        Role tpoRole = roleRepo.findByName("ROLE_TPO").orElseGet(() -> roleRepo.save(new Role("ROLE_TPO")));
+        u.setRoles(Set.of(tpoRole));
+
+        User saved = users.save(u);
+        return ResponseEntity.status(201).body(Map.of(
+            "message", "TPO access request submitted. Pending Super Admin approval.",
+            "id", saved.getId(),
+            "email", saved.getEmail(),
+            "status", saved.getAccountStatus()
+        ));
+    }
+
     @PostMapping("/users/login")
     public ResponseEntity<?> loginUser(@RequestBody Map<String, String> payload) {
         String email = payload.get("email");
@@ -133,14 +208,34 @@ public class CampusController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid email or password"));
         }
         User u = opt.get();
-        return ResponseEntity.ok(Map.of(
-            "id", u.getId(),
-            "email", u.getEmail(),
-            "name", u.getFullName() != null ? u.getFullName() : "",
-            "dept", u.getBranch() != null ? u.getBranch() : "",
-            "cgpa", u.getCgpa() != null ? u.getCgpa() : "",
-            "emailVerified", u.isEmailVerified()
-        ));
+        if ("PENDING".equalsIgnoreCase(u.getAccountStatus())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Your account is still pending approval."));
+        }
+        if ("REJECTED".equalsIgnoreCase(u.getAccountStatus())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Your account request was declined."));
+        }
+
+        List<String> roleNames = u.getRoles().stream().map(Role::getName).toList();
+        if (roleNames.contains("ROLE_STUDENT") && (u.getPhoneNumber() == null || u.getPhoneNumber().isBlank())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Phone number is required on your profile before logging in."));
+        }
+        String primaryRole = roleNames.contains("ROLE_ADMIN") ? "Super Admin"
+            : roleNames.contains("ROLE_TPO") ? "TPO"
+            : "Student";
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("id", u.getId());
+        body.put("email", u.getEmail());
+        body.put("name", u.getFullName() != null ? u.getFullName() : "");
+        body.put("dept", u.getBranch() != null ? u.getBranch() : "");
+        body.put("cgpa", u.getCgpa() != null ? u.getCgpa() : "");
+        body.put("uid", u.getCollegeUid() != null ? u.getCollegeUid() : "");
+        body.put("role", primaryRole);
+        body.put("roles", roleNames);
+        body.put("accountStatus", u.getAccountStatus());
+        body.put("emailVerified", u.isEmailVerified());
+        return ResponseEntity.ok(body);
     }
 
     @PutMapping("/users/profile")
@@ -161,6 +256,7 @@ public class CampusController {
         return ResponseEntity.ok(Map.of("message", "Profile updated successfully"));
     }
 
+    @Transactional
     @PostMapping("/users/delete")
     public ResponseEntity<?> deleteAccount(@RequestBody Map<String, String> payload) {
         String email = payload.get("email");
@@ -173,20 +269,23 @@ public class CampusController {
 
         email = email.toLowerCase().trim();
 
-        // 1. Verify OTP first (proves ownership of the registered email)
-        boolean valid = otpService.verifyOtp(email, code.trim());
-        if (!valid) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "Invalid or expired OTP code"));
-        }
-
-        // 2. If present in database, verify DB password and remove user record
+        // Check DB password BEFORE verifying OTP so a password typo does not consume a valid OTP
         Optional<User> opt = users.findByEmail(email);
         if (opt.isPresent()) {
             User u = opt.get();
             if (!"OAUTH_GOOGLE_USER".equals(u.getPassword()) && !password.equals(u.getPassword())) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Incorrect password"));
             }
-            users.delete(u);
+        }
+
+        boolean valid = otpService.verifyOtp(email, code.trim());
+        if (!valid) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("error", "Invalid or expired OTP code"));
+        }
+
+        applications.deleteAllByStudentEmailIgnoreCase(email);
+        if (opt.isPresent()) {
+            users.delete(opt.get());
             System.out.println("[ACCOUNT] 🗑️ User account deleted from database: " + email);
         } else {
             System.out.println("[ACCOUNT] 🗑️ Account verified via OTP and purged: " + email);
@@ -195,15 +294,105 @@ public class CampusController {
         return ResponseEntity.ok(Map.of("message", "Account successfully deleted"));
     }
 
+    // ---------- TPO Dashboard Stats & Students Endpoints ----------
+    @GetMapping("/tpo/stats")
+    public Map<String, Object> getTpoStats() {
+        List<OnCampusDrive> allDrives = drives.findAll();
+        long activeDrives = allDrives.stream()
+            .filter(d -> d.getDriveStatus() == null || "OPEN".equalsIgnoreCase(d.getDriveStatus()))
+            .count();
+
+        long totalStudents = users.findAll().stream()
+            .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_STUDENT".equals(r.getName())))
+            .count();
+
+        List<DriveApplication> allApps = applications.findAll();
+        long shortlistedCount = allApps.stream()
+            .filter(a -> a.getStatus() != null && (a.getStatus().toLowerCase().contains("shortlist") || "Selected".equalsIgnoreCase(a.getStatus())))
+            .count();
+        long selectedCount = allApps.stream()
+            .filter(a -> "Selected".equalsIgnoreCase(a.getStatus()))
+            .count();
+
+        return Map.of(
+            "activeDrives", activeDrives,
+            "totalDrives", allDrives.size(),
+            "totalStudents", totalStudents,
+            "totalApplications", allApps.size(),
+            "shortlistedCount", shortlistedCount,
+            "selectedCount", selectedCount,
+            "totalNotices", notices.count()
+        );
+    }
+
+    @GetMapping("/tpo/students")
+    public List<Map<String, Object>> getTpoStudents(
+            @RequestParam(required = false) String branch,
+            @RequestParam(required = false) Double minCgpa) {
+        return users.findAll().stream()
+            .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_STUDENT".equals(r.getName())))
+            .filter(u -> branch == null || branch.isBlank() || "all".equalsIgnoreCase(branch)
+                || (u.getBranch() != null && u.getBranch().equalsIgnoreCase(branch.trim())))
+            .filter(u -> minCgpa == null || (u.getCgpa() != null && u.getCgpa() >= minCgpa))
+            .map(u -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", u.getId());
+                m.put("name", u.getFullName() != null ? u.getFullName() : "Student");
+                m.put("email", u.getEmail());
+                m.put("phone", u.getPhoneNumber() != null ? u.getPhoneNumber() : "");
+                m.put("branch", u.getBranch() != null ? u.getBranch() : "");
+                m.put("cgpa", u.getCgpa() != null ? u.getCgpa() : 0.0);
+                m.put("degree", u.getDegree() != null ? u.getDegree() : "B.Tech");
+                m.put("skills", u.getTechnicalSkills() != null ? u.getTechnicalSkills() : "");
+                m.put("enrollment", u.getCollegeUid() != null ? u.getCollegeUid() : "");
+                m.put("emailVerified", u.isEmailVerified());
+                return m;
+            })
+            .toList();
+    }
+
     // ---------- Drives Endpoints ----------
     @GetMapping("/drives")
     public List<OnCampusDrive> getDrives() {
         return drives.findAll();
     }
 
-    @PostMapping("/admin/drives")
+    @PostMapping({"/drives", "/admin/drives"})
     public ResponseEntity<OnCampusDrive> createDrive(@RequestBody OnCampusDrive d) {
+        if (d.getDriveStatus() == null || d.getDriveStatus().isBlank()) {
+            d.setDriveStatus("OPEN");
+        }
         return ResponseEntity.status(201).body(drives.save(d));
+    }
+
+    @PutMapping("/drives/{id}")
+    public ResponseEntity<?> updateDrive(@PathVariable Long id, @RequestBody OnCampusDrive updated) {
+        Optional<OnCampusDrive> opt = drives.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+
+        OnCampusDrive d = opt.get();
+        if (updated.getCompanyName() != null) d.setCompanyName(updated.getCompanyName());
+        if (updated.getJobProfile() != null) d.setJobProfile(updated.getJobProfile());
+        if (updated.getPackageLpa() != null) d.setPackageLpa(updated.getPackageLpa());
+        if (updated.getLocation() != null) d.setLocation(updated.getLocation());
+        if (updated.getCompanyType() != null) d.setCompanyType(updated.getCompanyType());
+        if (updated.getRequiredSkills() != null) d.setRequiredSkills(updated.getRequiredSkills());
+        if (updated.getMinCgpa() != null) d.setMinCgpa(updated.getMinCgpa());
+        if (updated.getEligibilityCriteria() != null) d.setEligibilityCriteria(updated.getEligibilityCriteria());
+        if (updated.getDeadline() != null) d.setDeadline(updated.getDeadline());
+        if (updated.getInterviewDate() != null) d.setInterviewDate(updated.getInterviewDate());
+        if (updated.getDriveStatus() != null) d.setDriveStatus(updated.getDriveStatus());
+
+        return ResponseEntity.ok(drives.save(d));
+    }
+
+    @Transactional
+    @DeleteMapping("/drives/{id}")
+    public ResponseEntity<?> deleteDrive(@PathVariable Long id) {
+        if (!drives.existsById(id)) return ResponseEntity.notFound().build();
+        applications.deleteAllByDriveId(id);
+        drives.deleteById(id);
+        return ResponseEntity.ok(Map.of("message", "Drive deleted successfully"));
     }
 
     @GetMapping("/drives/{id}/pdf")
@@ -212,6 +401,108 @@ public class CampusController {
         response.setContentType("application/pdf");
         response.setHeader("Content-Disposition", "attachment; filename=drive_details.pdf");
         pdf.generateDriveReport(d, response.getOutputStream());
+    }
+
+    // ---------- Drive Applications Endpoints ----------
+    @GetMapping("/applications")
+    public List<DriveApplication> getApplications(
+            @RequestParam(required = false) Long driveId,
+            @RequestParam(required = false) String studentEmail) {
+        if (driveId != null) return applications.findByDriveId(driveId);
+        if (studentEmail != null && !studentEmail.isBlank()) {
+            return applications.findByStudentEmailIgnoreCase(studentEmail.trim());
+        }
+        return applications.findAll();
+    }
+
+    @PostMapping("/applications")
+    public ResponseEntity<?> applyToDrive(@RequestBody Map<String, Object> payload) {
+        Object driveIdObj = payload.get("driveId");
+        String studentEmail = (String) payload.get("studentEmail");
+        if (driveIdObj == null || studentEmail == null || studentEmail.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "driveId and studentEmail are required"));
+        }
+
+        Long driveId = Long.parseLong(driveIdObj.toString());
+        String email = studentEmail.toLowerCase().trim();
+
+        Optional<OnCampusDrive> driveOpt = drives.findById(driveId);
+        if (driveOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Drive not found"));
+        }
+        if (applications.findByDriveIdAndStudentEmailIgnoreCase(driveId, email).isPresent()) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "Already applied to this drive"));
+        }
+
+        OnCampusDrive drive = driveOpt.get();
+        DriveApplication app = new DriveApplication();
+        app.setDriveId(driveId);
+        app.setCompanyName(drive.getCompanyName());
+        app.setJobProfile(drive.getJobProfile());
+        app.setStudentEmail(email);
+        app.setStudentName((String) payload.getOrDefault("studentName", "Student"));
+        app.setStudentBranch((String) payload.getOrDefault("studentBranch", ""));
+        if (payload.get("studentCgpa") != null && !payload.get("studentCgpa").toString().isBlank()) {
+            try {
+                app.setStudentCgpa(Double.parseDouble(payload.get("studentCgpa").toString()));
+            } catch (Exception ignored) {}
+        }
+        app.setStatus("Under Review");
+        app.setAppliedAt(LocalDateTime.now());
+
+        return ResponseEntity.status(201).body(applications.save(app));
+    }
+
+    @PatchMapping("/applications/{id}/status")
+    public ResponseEntity<?> updateApplicationStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+        Optional<DriveApplication> opt = applications.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+
+        String status = payload.get("status");
+        if (status == null || status.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "status is required"));
+        }
+
+        DriveApplication app = opt.get();
+        app.setStatus(status.trim());
+        return ResponseEntity.ok(applications.save(app));
+    }
+
+    @DeleteMapping("/applications/{id}")
+    public ResponseEntity<?> deleteApplication(@PathVariable Long id) {
+        if (!applications.existsById(id)) return ResponseEntity.notFound().build();
+        applications.deleteById(id);
+        return ResponseEntity.ok(Map.of("message", "Application withdrawn"));
+    }
+
+    // ---------- TPO Notices Endpoints ----------
+    @GetMapping("/notices")
+    public List<TpoNotice> getNotices() {
+        return notices.findAllByOrderByCreatedAtDesc();
+    }
+
+    @PostMapping("/notices")
+    public ResponseEntity<?> createNotice(@RequestBody Map<String, String> payload) {
+        String title = payload.get("title");
+        String message = payload.get("message");
+        if (title == null || title.isBlank() || message == null || message.isBlank()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Title and message are required"));
+        }
+
+        TpoNotice n = new TpoNotice();
+        n.setTitle(title.trim());
+        n.setMessage(message.trim());
+        n.setCategory(payload.getOrDefault("category", "Drive Update"));
+        n.setPostedBy(payload.getOrDefault("postedBy", "TPO Cell"));
+        n.setCreatedAt(LocalDateTime.now());
+        return ResponseEntity.status(201).body(notices.save(n));
+    }
+
+    @DeleteMapping("/notices/{id}")
+    public ResponseEntity<?> deleteNotice(@PathVariable Long id) {
+        if (!notices.existsById(id)) return ResponseEntity.notFound().build();
+        notices.deleteById(id);
+        return ResponseEntity.ok(Map.of("message", "Notice deleted"));
     }
 
     // ---------- Skills & Roles Endpoints ----------

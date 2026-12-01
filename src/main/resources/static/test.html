@@ -300,6 +300,10 @@
             let students = getStudents();
             let studentMatch = students.find(s => s.email === googleEmail);
             if (studentMatch) {
+                if (!studentMatch.phone || !String(studentMatch.phone).trim()) {
+                    showCustomAlert("Phone Required", "A valid phone number is mandatory on your account before logging in.", "error");
+                    return;
+                }
                 await window.sendLoginOtpAndOpen(studentMatch, "Student", { "Name": studentMatch.name, "Email": studentMatch.email, "Dept": studentMatch.dept || "", "CGPA": studentMatch.cgpa || "", "Enroll ID": studentMatch.enrollment || "" });
                 return;
             }
@@ -309,16 +313,37 @@
                 const res = await fetch('/api/users');
                 if (res.ok) {
                     const dbUsers = await res.json();
-                    const dbMatch = dbUsers.find(u => u.email && u.email.toLowerCase().trim() === googleEmail && u.password !== 'OAUTH_GOOGLE_USER');
+                    const dbMatch = dbUsers.find(u => u.email && u.email.toLowerCase().trim() === googleEmail && !u.oauthDummy);
                     if (dbMatch) {
+                        const rolesList = Array.isArray(dbMatch.roles) ? dbMatch.roles : [];
+                        const resolvedRole = rolesList.includes('ROLE_ADMIN') ? 'Super Admin'
+                            : rolesList.includes('ROLE_TPO') ? 'TPO'
+                            : 'Student';
+
+                        if (dbMatch.accountStatus === 'PENDING') {
+                            showCustomAlert("Pending Approval", "Your account has not been approved yet.", "error");
+                            return;
+                        }
+                        if (resolvedRole === 'Student' && (!dbMatch.phoneNumber || !String(dbMatch.phoneNumber).trim())) {
+                            showCustomAlert("Phone Required", "A valid phone number is mandatory on your account before logging in.", "error");
+                            return;
+                        }
                         const userObj = {
                             id: dbMatch.id,
-                            name: dbMatch.fullName || "Student",
+                            name: dbMatch.fullName || resolvedRole,
                             email: dbMatch.email,
+                            phone: dbMatch.phoneNumber || "",
                             dept: dbMatch.branch || "",
-                            cgpa: dbMatch.cgpa || ""
+                            cgpa: dbMatch.cgpa || "",
+                            enrollment: dbMatch.collegeUid || ""
                         };
-                        await window.sendLoginOtpAndOpen(userObj, "Student", { "Name": userObj.name, "Email": userObj.email, "Dept": userObj.dept, "CGPA": userObj.cgpa });
+                        await window.sendLoginOtpAndOpen(userObj, resolvedRole, {
+                            "Name": userObj.name,
+                            "Email": userObj.email,
+                            "Dept": userObj.dept,
+                            "CGPA": userObj.cgpa,
+                            "College UID": userObj.enrollment
+                        });
                         return;
                     }
                 }
@@ -545,11 +570,16 @@
                 let studentMatch = students.find(s => s.email === loginEmail);
                 if (studentMatch) {
                     if (studentMatch.password !== loginPass) { showCustomAlert("Access Denied", "Incorrect Password!", "error"); return; }
+                    if (!studentMatch.phone || !String(studentMatch.phone).trim()) {
+                        showCustomAlert("Phone Required", "A valid phone number is mandatory before logging in.", "error");
+                        return;
+                    }
                     await sendLoginOtpAndOpen(studentMatch, "Student", { "Name": studentMatch.name, "Email": studentMatch.email, "Dept": studentMatch.dept, "CGPA": studentMatch.cgpa, "Enroll ID": studentMatch.enrollment });
                     return; 
                 }
 
                 // Check backend database
+                let backendErrMsg = null;
                 try {
                     if (loginSubmitBtn) {
                         loginSubmitBtn.disabled = true;
@@ -562,8 +592,12 @@
                     });
                     if (res.ok) {
                         const u = await res.json();
-                        await sendLoginOtpAndOpen(u, "Student", { "Name": u.name, "Email": u.email, "Dept": u.dept, "CGPA": u.cgpa });
+                        const resolvedRole = u.role || "Student";
+                        await sendLoginOtpAndOpen(u, resolvedRole, { "Name": u.name, "Email": u.email, "Dept": u.dept, "CGPA": u.cgpa, "College UID": u.uid || "" });
                         return;
+                    } else if (res.status === 403) {
+                        const errData = await res.json().catch(() => ({}));
+                        backendErrMsg = errData.error || "Access denied.";
                     }
                 } catch(err) {
                     console.warn("Backend auth check error:", err);
@@ -573,7 +607,7 @@
                     loginSubmitBtn.disabled = false;
                     loginSubmitBtn.innerHTML = origLoginBtnHtml;
                 }
-                showCustomAlert("Not Found", "Account not found or password incorrect.", "error");
+                showCustomAlert(backendErrMsg ? "Access Blocked" : "Not Found", backendErrMsg || "Account not found or password incorrect.", "error");
             });
         }
         
@@ -623,11 +657,13 @@
                             phone: phoneVal,
                             dept: studentDept,
                             cgpa: studentCgpa,
+                            enrollment: enrollVal,
                             degree: 'B.Tech'
                         })
                     });
-                    if (regRes.status === 409) {
-                        studentErrorBox.textContent = "Email is already registered. Please log in.";
+                    if (!regRes.ok) {
+                        const errData = await regRes.json().catch(() => ({}));
+                        studentErrorBox.textContent = errData.error || (regRes.status === 409 ? "Email is already registered. Please log in." : "Registration failed. Please check all required fields.");
                         studentErrorBox.classList.remove('hidden');
                         submitBtn.disabled = false;
                         submitBtn.innerHTML = originalBtnHtml;

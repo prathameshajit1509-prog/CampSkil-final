@@ -14,12 +14,17 @@ public class DemoDataLoader implements CommandLineRunner {
     private final JobRoleRepository roles;
     private final UserRepository users;
     private final RoleRepository roleRepo;
+    private final DriveApplicationRepository applications;
+    private final TpoNoticeRepository notices;
 
-    public DemoDataLoader(DriveRepository d, JobRoleRepository r, UserRepository u, RoleRepository roleRepo) {
+    public DemoDataLoader(DriveRepository d, JobRoleRepository r, UserRepository u, RoleRepository roleRepo,
+                          DriveApplicationRepository applications, TpoNoticeRepository notices) {
         this.drives = d;
         this.roles = r;
         this.users = u;
         this.roleRepo = roleRepo;
+        this.applications = applications;
+        this.notices = notices;
     }
 
     @Override
@@ -30,18 +35,46 @@ public class DemoDataLoader implements CommandLineRunner {
 
         if (drives.count() == 0) {
             OnCampusDrive a = new OnCampusDrive();
-            a.setCompanyName("Demo Technologies");
-            a.setJobProfile("Graduate Software Engineer");
-            a.setEligibilityCriteria("Final-year students; Java, SQL and problem-solving basics");
+            a.setCompanyName("Google India");
+            a.setJobProfile("Software Engineer (SDE-1)");
+            a.setPackageLpa("24 LPA");
+            a.setLocation("Bangalore / Hyderabad");
+            a.setCompanyType("Product-Based");
+            a.setRequiredSkills("React, Node.js, Python, DSA");
+            a.setMinCgpa(8.0);
+            a.setEligibilityCriteria("B.Tech CSE/IT final-year students with 8.0+ CGPA and zero active backlogs");
+            a.setDeadline(LocalDate.now().plusDays(7));
             a.setInterviewDate(LocalDate.now().plusDays(14));
+            a.setDriveStatus("OPEN");
             drives.save(a);
 
             OnCampusDrive b = new OnCampusDrive();
-            b.setCompanyName("Campus Analytics");
-            b.setJobProfile("Junior Data Analyst");
-            b.setEligibilityCriteria("Final-year students; SQL, Excel and analytical thinking");
+            b.setCompanyName("Microsoft");
+            b.setJobProfile("Data Analyst");
+            b.setPackageLpa("18 LPA");
+            b.setLocation("Noida / Bangalore");
+            b.setCompanyType("Product-Based");
+            b.setRequiredSkills("SQL, Python, PowerBI");
+            b.setMinCgpa(7.5);
+            b.setEligibilityCriteria("Final-year B.Tech students across CSE, IT & ECE with strong analytical skills");
+            b.setDeadline(LocalDate.now().plusDays(10));
             b.setInterviewDate(LocalDate.now().plusDays(21));
+            b.setDriveStatus("OPEN");
             drives.save(b);
+
+            OnCampusDrive c = new OnCampusDrive();
+            c.setCompanyName("Razorpay");
+            c.setJobProfile("Backend Engineer");
+            c.setPackageLpa("20 LPA");
+            c.setLocation("Bangalore");
+            c.setCompanyType("Startup / Fintech");
+            c.setRequiredSkills("Java, Spring Boot, MySQL, System Design");
+            c.setMinCgpa(7.0);
+            c.setEligibilityCriteria("Final-year students proficient in backend APIs and relational databases");
+            c.setDeadline(LocalDate.now().plusDays(12));
+            c.setInterviewDate(LocalDate.now().plusDays(24));
+            c.setDriveStatus("OPEN");
+            drives.save(c);
         }
 
         if (roles.count() == 0) {
@@ -56,7 +89,7 @@ public class DemoDataLoader implements CommandLineRunner {
             roles.save(b);
         }
 
-        if (users.count() == 0) {
+        if (users.findByEmail("student@campusconnect.com").isEmpty()) {
             User demoStudent = new User();
             demoStudent.setEmail("student@campusconnect.com");
             demoStudent.setPassword("password123");
@@ -69,9 +102,28 @@ public class DemoDataLoader implements CommandLineRunner {
             demoStudent.setTechnicalSkills("Java, Spring Boot, MySQL, React");
             demoStudent.setProjectsDescription("CampSkil placement management system");
             demoStudent.setEmailVerified(true);
+            demoStudent.setAccountStatus("APPROVED");
+            demoStudent.setCollegeUid("2022000100001234");
             demoStudent.setRoles(Set.of(studentRole));
             users.save(demoStudent);
+        }
 
+        if (users.findByEmail("tpo@campskil.com").isEmpty()) {
+            User demoTpo = new User();
+            demoTpo.setEmail("tpo@campskil.com");
+            demoTpo.setPassword("tpo123");
+            demoTpo.setFullName("Training & Placement Officer");
+            demoTpo.setPhoneNumber("9876543212");
+            demoTpo.setDegree("Placement Cell");
+            demoTpo.setBranch("Administration");
+            demoTpo.setEmailVerified(true);
+            demoTpo.setAccountStatus("APPROVED");
+            demoTpo.setCollegeUid("TPO001");
+            demoTpo.setRoles(Set.of(tpoRole));
+            users.save(demoTpo);
+        }
+
+        if (users.findByEmail("admin@campusconnect.com").isEmpty()) {
             User demoAdmin = new User();
             demoAdmin.setEmail("admin@campusconnect.com");
             demoAdmin.setPassword("admin123");
@@ -79,8 +131,40 @@ public class DemoDataLoader implements CommandLineRunner {
             demoAdmin.setPhoneNumber("9876543211");
             demoAdmin.setDegree("Administration");
             demoAdmin.setEmailVerified(true);
+            demoAdmin.setAccountStatus("APPROVED");
             demoAdmin.setRoles(Set.of(adminRole));
             users.save(demoAdmin);
+        }
+
+        if (applications.count() == 0) {
+            drives.findAll().stream().findFirst().ifPresent(firstDrive -> {
+                DriveApplication app = new DriveApplication();
+                app.setDriveId(firstDrive.getId());
+                app.setCompanyName(firstDrive.getCompanyName());
+                app.setJobProfile(firstDrive.getJobProfile());
+                app.setStudentEmail("student@campusconnect.com");
+                app.setStudentName("Demo Student");
+                app.setStudentBranch("CSE");
+                app.setStudentCgpa(8.8);
+                app.setStatus("Shortlisted (OA Sent)");
+                applications.save(app);
+            });
+        }
+
+        if (notices.count() == 0) {
+            TpoNotice n1 = new TpoNotice();
+            n1.setTitle("Google India Drive - OA Links Sent");
+            n1.setMessage("Shortlisted candidates must complete the Online Assessment before Friday 11:59 PM.");
+            n1.setCategory("Important");
+            n1.setPostedBy("TPO Cell");
+            notices.save(n1);
+
+            TpoNotice n2 = new TpoNotice();
+            n2.setTitle("ATS Resume Verification Mandatory");
+            n2.setMessage("Ensure your latest verified resume and semester marksheets are updated in Credentials before applying.");
+            n2.setCategory("Schedule");
+            n2.setPostedBy("TPO Cell");
+            notices.save(n2);
         }
     }
 }
