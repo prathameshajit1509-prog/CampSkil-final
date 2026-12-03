@@ -265,7 +265,11 @@
         localStorage.setItem('cc_session', 'active');
         localStorage.setItem('cc_display_details', JSON.stringify(details));
         localStorage.setItem('cc_current_role', role);
-        window.location.href = 'dashboard.html';
+        if (role === 'TPO') {
+            window.location.href = 'tpo-dashboard.html';
+        } else {
+            window.location.href = 'dashboard.html';
+        }
     }
 
     window.handleGoogleLogin = async function(response) {
@@ -814,9 +818,10 @@
         
         const formTpo = document.getElementById('formTpo');
         if (formTpo) {
-            formTpo.addEventListener('submit', (e) => {
+            formTpo.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 
+                const tpoName = document.getElementById('tpoName').value.trim();
                 const tpoEmail = document.getElementById('tpoEmail').value.toLowerCase().trim();
                 const tpoUid = document.getElementById('tpoUid').value.trim();
                 const tpoPass = document.getElementById('tpoPassword').value;
@@ -827,8 +832,36 @@
                 let tpos = getTpos();
                 if (tpos.find(t => t.email === tpoEmail)) { showCustomAlert("Duplicate", "A TPO request for this email already exists.", "error"); return; }
                 if (tpos.find(t => t.uid === tpoUid)) { showCustomAlert("Duplicate ID", "This College UID is already registered.", "error"); return; }
+
+                const tpoBtn = formTpo.querySelector('button[type="submit"]');
+                const origTpoBtnHtml = tpoBtn ? tpoBtn.innerHTML : '';
+                if (tpoBtn) {
+                    tpoBtn.disabled = true;
+                    tpoBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-2"></i> Submitting...';
+                }
+
+                try {
+                    const res = await fetch('/api/tpo/register', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ name: tpoName, email: tpoEmail, uid: tpoUid, password: tpoPass })
+                    });
+                    if (!res.ok) {
+                        const err = await res.json().catch(() => ({}));
+                        showCustomAlert("Request Failed", err.error || "Could not submit TPO request.", "error");
+                        if (tpoBtn) { tpoBtn.disabled = false; tpoBtn.innerHTML = origTpoBtnHtml; }
+                        return;
+                    }
+                } catch (err) {
+                    console.warn("Backend TPO register sync error:", err);
+                }
+
+                if (tpoBtn) {
+                    tpoBtn.disabled = false;
+                    tpoBtn.innerHTML = origTpoBtnHtml;
+                }
                 
-                const newTpo = { id: 'TPO_' + Date.now(), name: document.getElementById('tpoName').value, email: tpoEmail, uid: tpoUid, password: tpoPass, status: 'pending' };
+                const newTpo = { id: 'TPO_' + Date.now(), name: tpoName, email: tpoEmail, uid: tpoUid, password: tpoPass, status: 'pending' };
                 tpos.push(newTpo);
                 localStorage.setItem('cc_tpos', JSON.stringify(tpos));
                 

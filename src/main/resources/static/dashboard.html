@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard | CampSkil</title>
+    <script>
+        if (localStorage.getItem('cc_session') !== 'active') {
+            window.location.replace('test.html');
+        } else if (localStorage.getItem('cc_current_role') === 'TPO') {
+            window.location.replace('tpo-dashboard.html');
+        }
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
@@ -227,7 +234,7 @@
                             </div>
                             <div>
                                 <h2 class="font-poppins font-bold text-3xl text-cs-text mb-2">Welcome back, <span id="welcomeName" class="text-cs-mint">TEST</span>!</h2>
-                                <p class="text-sm text-cs-muted">Placement season is active. You have <strong class="text-cs-text font-semibold">2 pending assessments</strong> and 3 new campus drives matching your profile.</p>
+                                <p id="welcomeSubtitle" class="text-sm text-cs-muted">Placement season is active. Checking live campus drives and application status...</p>
                             </div>
                         </div>
                         <a href="cv-builder.html" class="bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-3 px-6 rounded-lg text-sm shadow-md transition-transform hover:-translate-y-0.5 whitespace-nowrap">
@@ -281,7 +288,7 @@
                     <div class="custom-card p-0 overflow-hidden flex flex-col">
                         <div class="p-6 border-b border-cs-border flex justify-between items-center bg-cs-card">
                             <h3 class="font-poppins font-bold text-cs-text text-lg">Application Pipeline</h3>
-                            <button class="text-xs font-semibold text-cs-mint hover:text-cs-mint-hover transition-colors">View All</button>
+                            <a href="campus-drives.html" class="text-xs font-semibold text-cs-mint hover:text-cs-mint-hover transition-colors">View All</a>
                         </div>
                         <div class="overflow-x-auto">
                             <table class="w-full text-left border-collapse">
@@ -447,67 +454,95 @@
                 generateOffCampusLinks();
             });
 
-            // --- DYNAMIC DASHBOARD SYNC ---
-            function renderDashboard() {
-                const appsStr = localStorage.getItem('cc_applications');
-                if (!appsStr) {
-                    const tbody = document.querySelector('tbody');
-                    if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="p-8 text-center text-cs-muted font-medium">No active applications found. Visit the On-Campus tab to apply!</td></tr>';
-                    return;
+            // --- DYNAMIC DASHBOARD SYNC (LIVE BACKEND + LOCAL FALLBACK) ---
+            function escHtml(s) {
+                return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+            }
+
+            async function renderDashboard() {
+                const studentEmail = (details["Email"] || "").trim();
+                let apps = [];
+
+                try {
+                    const [appsRes, drivesRes] = await Promise.all([
+                        studentEmail ? fetch(`/api/applications?studentEmail=${encodeURIComponent(studentEmail)}`) : Promise.resolve(null),
+                        fetch('/api/drives')
+                    ]);
+
+                    if (drivesRes && drivesRes.ok) {
+                        const drives = await drivesRes.json();
+                        const openCount = drives.filter(d => !d.driveStatus || d.driveStatus.toUpperCase() === 'OPEN').length;
+                        const subEl = document.getElementById('welcomeSubtitle');
+                        if (subEl) {
+                            subEl.innerHTML = `Placement season is active. There ${openCount === 1 ? 'is' : 'are'} currently <strong class="text-cs-text font-semibold">${openCount} active on-campus drive${openCount === 1 ? '' : 's'}</strong> open for applications.`;
+                        }
+                    }
+
+                    if (appsRes && appsRes.ok) {
+                        const backendApps = await appsRes.json();
+                        apps = backendApps.map(a => ({
+                            id: a.id,
+                            driveId: a.driveId,
+                            name: a.companyName || 'Company',
+                            role: a.jobProfile || 'Role',
+                            date: a.appliedAt ? new Date(a.appliedAt).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }) : 'Recent',
+                            statusText: a.status || 'Under Review',
+                            status: (a.status === 'Selected' || (a.status || '').includes('Shortlisted')) ? 'accepted' : (a.status === 'Rejected' ? 'rejected' : 'review')
+                        }));
+                        localStorage.setItem('cc_applications', JSON.stringify(apps));
+                    }
+                } catch (err) {
+                    console.warn('Backend dashboard sync unavailable, checking local cache:', err);
+                    const appsStr = localStorage.getItem('cc_applications');
+                    if (appsStr) apps = JSON.parse(appsStr);
                 }
-                
-                const apps = JSON.parse(appsStr);
-                
+
                 let accepted = 0;
                 let review = 0;
-                let rejected = 0;
-                
+
                 apps.forEach(app => {
                     if (app.status === 'accepted') accepted++;
                     if (app.status === 'review') review++;
-                    if (app.status === 'rejected') rejected++;
                 });
-                
-                const total = apps.length;
 
                 const statCards = document.querySelectorAll('.custom-card h3.text-4xl');
                 if (statCards.length >= 3) {
-                    statCards[0].textContent = total;
+                    statCards[0].textContent = apps.length;
                     statCards[1].textContent = accepted;
                     statCards[2].textContent = review;
                 }
 
                 const tbody = document.querySelector('tbody');
-                if (tbody) {
-                    let html = '';
-                    apps.forEach(app => {
-                        let statusHtml = '';
-                        if (app.status === 'accepted') {
-                            statusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-emerald-500/30 bg-emerald-500/10 text-emerald-500"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Accepted</span>`;
-                        } else if (app.status === 'review') {
-                            statusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-yellow-500/30 bg-yellow-500/10 text-yellow-500"><span class="w-1.5 h-1.5 rounded-full bg-yellow-500"></span> Under Review</span>`;
-                        } else if (app.status === 'rejected') {
-                            statusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-red-500/30 bg-red-500/10 text-red-500"><span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Rejected</span>`;
-                        }
+                if (!tbody) return;
 
-                        html += `
+                if (!apps.length) {
+                    tbody.innerHTML = '<tr><td colspan="4" class="p-8 text-center text-cs-muted font-medium">No active applications found. Visit the On-Campus tab to apply!</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = apps.map(app => {
+                    const label = escHtml(app.statusText || (app.status === 'accepted' ? 'Shortlisted' : app.status === 'rejected' ? 'Rejected' : 'Under Review'));
+                    let statusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-yellow-500/30 bg-yellow-500/10 text-yellow-500"><span class="w-1.5 h-1.5 rounded-full bg-yellow-500"></span> ${label}</span>`;
+                    if (app.status === 'accepted') {
+                        statusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-emerald-500/30 bg-emerald-500/10 text-emerald-500"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> ${label}</span>`;
+                    } else if (app.status === 'rejected') {
+                        statusHtml = `<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-red-500/30 bg-red-500/10 text-red-500"><span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> ${label}</span>`;
+                    }
+
+                    const initial = escHtml((app.name || 'C').charAt(0).toUpperCase());
+                    const logoEl = app.logoHtml || `<div class="w-8 h-8 rounded bg-cs-mint/15 text-cs-mint flex items-center justify-center font-bold border border-cs-mint/30">${initial}</div>`;
+
+                    return `
                         <tr class="hover:bg-cs-surface/30 transition-colors">
                             <td class="p-4 pl-6 font-medium text-cs-text flex items-center gap-3">
-                                ${app.logoHtml} ${app.name}
+                                ${logoEl} ${escHtml(app.name)}
                             </td>
-                            <td class="p-4 text-cs-muted">${app.role}</td>
-                            <td class="p-4 text-cs-muted">${app.date}</td>
+                            <td class="p-4 text-cs-muted">${escHtml(app.role)}</td>
+                            <td class="p-4 text-cs-muted">${escHtml(app.date)}</td>
                             <td class="p-4 pr-6 text-right">${statusHtml}</td>
                         </tr>
-                        `;
-                    });
-                    
-                    if (apps.length === 0) {
-                        html = `<tr><td colspan="4" class="p-8 text-center text-cs-muted font-medium">No active applications found. Visit the On-Campus tab to apply!</td></tr>`;
-                    }
-                    
-                    tbody.innerHTML = html;
-                }
+                    `;
+                }).join('');
             }
             renderDashboard();
 

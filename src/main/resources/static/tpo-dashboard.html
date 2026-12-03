@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TPO Portal | CampSkil</title>
+    <script>
+        (function () {
+            if (localStorage.getItem('cc_session') !== 'active') {
+                window.location.replace('test.html');
+                return;
+            }
+            const role = localStorage.getItem('cc_current_role') || 'Student';
+            if (role !== 'TPO' && role !== 'Super Admin') {
+                window.location.replace('dashboard.html');
+            }
+        })();
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], poppins: ['Poppins', 'sans-serif'] },
+                    colors: {
+                        cs: {
+                            bg: 'var(--cs-bg)', surface: 'var(--cs-surface)', card: 'var(--cs-card)',
+                            elevated: 'var(--cs-elevated)', mint: 'var(--cs-mint)', 'mint-hover': 'var(--cs-mint-hover)',
+                            text: 'var(--cs-text)', muted: 'var(--cs-text-secondary)', faint: 'var(--cs-faint)', border: 'var(--cs-border)'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style type="text/tailwindcss">
+        @layer base {
+            :root {
+                --cs-bg: #F0F9FF; --cs-surface: #F0F9FF; --cs-card: #FFFFFF; --cs-elevated: #F8FAFC;
+                --cs-mint: #48B0CA; --cs-mint-hover: #3695AB; --cs-text: #1E293B; --cs-text-secondary: #64748B;
+                --cs-faint: #94A3B8; --cs-border: rgba(14, 165, 233, 0.15); --cs-shadow: 0 4px 20px rgba(0,0,0,0.04);
+            }
+            .dark {
+                --cs-bg: #0B1113; --cs-surface: #121A1C; --cs-card: #192426; --cs-elevated: #202D30;
+                --cs-mint: #48B0CA; --cs-mint-hover: #58C0D9; --cs-text: #EBF3F5; --cs-text-secondary: #A3B1B4;
+                --cs-faint: #657477; --cs-border: #202D30; --cs-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            }
+        }
+        body { background-color: var(--cs-bg); color: var(--cs-text); }
+        .custom-card { background-color: var(--cs-card); border: 1px solid var(--cs-border); border-radius: 1rem; box-shadow: var(--cs-shadow); }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--cs-border); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--cs-mint); }
+        input, select, textarea { color: var(--cs-text); }
+    </style>
+</head>
+<body class="font-sans antialiased h-screen overflow-hidden flex transition-colors duration-300">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 hidden items-center gap-3 px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold transition-all"></div>
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-cs-surface border-r border-cs-border hidden lg:flex flex-col h-screen relative z-20 shrink-0 transition-colors duration-300">
+        <div class="h-28 flex items-center justify-center p-4 border-b border-cs-border">
+            <img src="LOGO 2.png" alt="CampSkil Logo" class="h-24 w-auto object-contain drop-shadow-sm transition-all duration-300 dark:invert-0 dark:hue-rotate-0 invert hue-rotate-180">
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-4 py-6">
+            <p class="text-[11px] font-bold text-cs-faint uppercase tracking-wider mb-4">TPO Placement Cell</p>
+            <nav class="flex flex-col gap-2" id="sidebarNav">
+                <button data-tab="overview" class="nav-tab flex items-center gap-3 px-4 py-3 bg-cs-mint/10 text-cs-mint rounded-xl font-medium transition-all text-left w-full">
+                    <i class="fa-solid fa-chart-line w-5 text-center"></i> Overview
+                </button>
+                <button data-tab="drives" class="nav-tab flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full">
+                    <i class="fa-solid fa-briefcase w-5 text-center"></i> Campus Drives
+                </button>
+                <button data-tab="applicants" class="nav-tab flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full">
+                    <i class="fa-solid fa-user-check w-5 text-center"></i> Applicants Review
+                </button>
+                <button data-tab="students" class="nav-tab flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full">
+                    <i class="fa-solid fa-graduation-cap w-5 text-center"></i> Student Directory
+                </button>
+                <button data-tab="notices" class="nav-tab flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full">
+                    <i class="fa-solid fa-bullhorn w-5 text-center"></i> TPO Notices
+                </button>
+            </nav>
+        </div>
+
+        <div class="p-4 border-t border-cs-border">
+            <button id="logoutBtn" class="flex items-center gap-3 px-4 py-3 w-full text-red-400 hover:text-red-300 hover:bg-red-400/10 rounded-xl font-medium transition-all">
+                <i class="fa-solid fa-right-from-bracket w-5 text-center"></i> Log Out
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="flex-1 flex flex-col h-screen overflow-hidden bg-cs-bg transition-colors duration-300">
+        <!-- Header -->
+        <header class="h-20 bg-cs-bg border-b border-cs-border flex items-center justify-between px-6 lg:px-8 shrink-0 z-30">
+            <div class="flex items-center gap-3">
+                <h1 id="pageTitle" class="font-poppins font-bold text-xl text-cs-text tracking-tight">TPO Portal Overview</h1>
+                <span class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cs-mint/10 text-cs-mint border border-cs-mint/30">
+                    <i class="fa-solid fa-shield-halved"></i> Placement Officer
+                </span>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <button onclick="openDriveModal()" class="hidden sm:inline-flex items-center gap-2 bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-2 px-4 rounded-xl text-xs shadow-sm transition-all">
+                    <i class="fa-solid fa-plus"></i> Post Drive
+                </button>
+                <button onclick="toggleTheme()" class="w-10 h-10 rounded-full bg-cs-surface border border-cs-border flex items-center justify-center text-cs-muted hover:text-cs-mint transition-colors" title="Toggle Theme">
+                    <i class="fa-solid fa-moon dark:hidden"></i>
+                    <i class="fa-solid fa-sun hidden dark:block"></i>
+                </button>
+                <div class="flex items-center gap-3 pl-4 border-l border-cs-border">
+                    <div class="text-right hidden md:block">
+                        <div id="displayName" class="text-sm font-bold text-cs-text tracking-wide uppercase">TPO</div>
+                        <div id="displayRole" class="text-[10px] text-cs-faint font-medium">Placement Cell</div>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-cs-mint text-[#0B1214] flex items-center justify-center font-bold text-lg shadow-sm border border-cs-mint-hover">
+                        <span id="displayInitial">T</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Mobile Quick Nav -->
+        <div class="lg:hidden flex items-center gap-2 overflow-x-auto px-4 py-2.5 border-b border-cs-border bg-cs-surface shrink-0">
+            <button data-tab="overview" class="nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-bold bg-cs-mint/15 text-cs-mint whitespace-nowrap">Overview</button>
+            <button data-tab="drives" class="nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-medium text-cs-muted whitespace-nowrap">Drives</button>
+            <button data-tab="applicants" class="nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-medium text-cs-muted whitespace-nowrap">Applicants</button>
+            <button data-tab="students" class="nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-medium text-cs-muted whitespace-nowrap">Students</button>
+            <button data-tab="notices" class="nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-medium text-cs-muted whitespace-nowrap">Notices</button>
+            <button id="logoutBtnMobile" class="ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold text-red-400 whitespace-nowrap">Log Out</button>
+        </div>
+
+        <!-- Scrollable Workspace -->
+        <div class="flex-1 overflow-y-auto p-6 lg:p-8 relative z-10">
+            <div class="max-w-[1400px] mx-auto flex flex-col gap-6">
+
+                <!-- TAB 1: OVERVIEW -->
+                <section id="tab-overview" class="tab-panel flex flex-col gap-6">
+                    <!-- Banner -->
+                    <div class="custom-card p-6 lg:p-8 bg-gradient-to-br from-cs-card to-cs-surface relative overflow-hidden">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                            <div>
+                                <h2 class="font-poppins font-bold text-2xl lg:text-3xl text-cs-text mb-2">Welcome, <span id="welcomeName" class="text-cs-mint">TPO</span>!</h2>
+                                <p class="text-sm text-cs-muted">Manage on-campus placement drives, review student CVs &amp; applications, and broadcast notices directly to student dashboards.</p>
+                            </div>
+                            <div class="flex flex-wrap gap-3">
+                                <button onclick="openDriveModal()" class="bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-2.5 px-5 rounded-xl text-xs shadow-md transition-all flex items-center gap-2">
+                                    <i class="fa-solid fa-plus"></i> New Campus Drive
+                                </button>
+                                <button onclick="switchTab('notices')" class="bg-cs-elevated hover:bg-cs-surface text-cs-text border border-cs-border font-semibold py-2.5 px-5 rounded-xl text-xs transition-all flex items-center gap-2">
+                                    <i class="fa-solid fa-bullhorn text-cs-mint"></i> Broadcast Notice
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- KPI Stats -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                        <div class="custom-card p-6 flex items-center justify-between">
+                            <div>
+                                <h3 id="statActiveDrives" class="text-3xl font-bold text-cs-text">0</h3>
+                                <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Active Drives</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-cs-mint/10 text-cs-mint flex items-center justify-center text-xl"><i class="fa-solid fa-briefcase"></i></div>
+                        </div>
+                        <div class="custom-card p-6 flex items-center justify-between">
+                            <div>
+                                <h3 id="statTotalStudents" class="text-3xl font-bold text-cs-text">0</h3>
+                                <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Registered Students</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-cs-mint/10 text-cs-mint flex items-center justify-center text-xl"><i class="fa-solid fa-users"></i></div>
+                        </div>
+                        <div class="custom-card p-6 flex items-center justify-between">
+                            <div>
+                                <h3 id="statTotalApps" class="text-3xl font-bold text-cs-text">0</h3>
+                                <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Total Applications</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-cs-mint/10 text-cs-mint flex items-center justify-center text-xl"><i class="fa-solid fa-file-lines"></i></div>
+                        </div>
+                        <div class="custom-card p-6 flex items-center justify-between">
+                            <div>
+                                <h3 id="statShortlisted" class="text-3xl font-bold text-cs-text">0</h3>
+                                <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Shortlisted / Selected</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-xl"><i class="fa-solid fa-circle-check"></i></div>
+                        </div>
+                    </div>
+
+                    <!-- Overview Tables -->
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                        <div class="custom-card overflow-hidden">
+                            <div class="p-5 border-b border-cs-border flex justify-between items-center">
+                                <h3 class="font-poppins font-bold text-base text-cs-text">Active Placement Drives</h3>
+                                <button onclick="switchTab('drives')" class="text-xs font-semibold text-cs-mint hover:underline">Manage All</button>
+                            </div>
+                            <div id="overviewDrivesList" class="p-5 flex flex-col gap-3">
+                                <p class="text-xs text-cs-muted">Loading drives...</p>
+                            </div>
+                        </div>
+
+                        <div class="custom-card overflow-hidden">
+                            <div class="p-5 border-b border-cs-border flex justify-between items-center">
+                                <h3 class="font-poppins font-bold text-base text-cs-text">Recent Student Applications</h3>
+                                <button onclick="switchTab('applicants')" class="text-xs font-semibold text-cs-mint hover:underline">Review All</button>
+                            </div>
+                            <div id="overviewAppsList" class="p-5 flex flex-col gap-3">
+                                <p class="text-xs text-cs-muted">Loading applications...</p>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: CAMPUS DRIVES -->
+                <section id="tab-drives" class="tab-panel hidden flex-col gap-6">
+                    <div class="custom-card p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div class="relative w-full md:w-80 flex items-center">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-cs-faint text-xs"></i>
+                            <input type="text" id="driveSearchInput" placeholder="Search drives by company or role..." class="w-full py-2.5 pl-9 pr-4 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                        </div>
+                        <button onclick="openDriveModal()" class="w-full md:w-auto bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-2.5 px-5 rounded-xl text-xs shadow-sm transition-all flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-plus"></i> Post New Drive
+                        </button>
+                    </div>
+
+                    <div id="tpoDrivesGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6"></div>
+                </section>
+
+                <!-- TAB 3: APPLICANTS REVIEW -->
+                <section id="tab-applicants" class="tab-panel hidden flex-col gap-6">
+                    <div class="custom-card p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+                            <select id="appDriveFilter" class="w-full sm:w-56 py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                                <option value="all">All Drives</option>
+                            </select>
+                            <select id="appStatusFilter" class="w-full sm:w-48 py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                                <option value="all">All Statuses</option>
+                                <option value="Under Review">Under Review</option>
+                                <option value="Shortlisted (OA Sent)">Shortlisted (OA Sent)</option>
+                                <option value="Selected">Selected</option>
+                                <option value="Rejected">Rejected</option>
+                            </select>
+                        </div>
+                        <span id="appCountLabel" class="text-xs font-semibold text-cs-muted">0 applications</span>
+                    </div>
+
+                    <div class="custom-card overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-cs-surface/60 border-b border-cs-border text-[10px] uppercase tracking-wider text-cs-faint font-semibold">
+                                        <th class="p-4 pl-6">Student</th>
+                                        <th class="p-4">Branch &amp; CGPA</th>
+                                        <th class="p-4">Drive</th>
+                                        <th class="p-4">Status</th>
+                                        <th class="p-4 pr-6 text-right">Update Decision</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="applicantsTableBody" class="text-xs divide-y divide-cs-border"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 4: STUDENT DIRECTORY -->
+                <section id="tab-students" class="tab-panel hidden flex-col gap-6">
+                    <div class="custom-card p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div class="relative w-full md:w-80 flex items-center">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-cs-faint text-xs"></i>
+                            <input type="text" id="studentSearchInput" placeholder="Search by name, email, or skill..." class="w-full py-2.5 pl-9 pr-4 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
+                            <select id="studentBranchFilter" class="w-full sm:w-44 py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                                <option value="all">All Branches</option>
+                                <option value="CSE">CSE</option>
+                                <option value="CSE (AIML)">CSE (AIML)</option>
+                                <option value="IT">IT</option>
+                                <option value="EE">EE</option>
+                            </select>
+                            <input type="number" id="studentMinCgpaFilter" min="0" max="10" step="0.1" placeholder="Min CGPA (e.g. 7.5)" class="w-full sm:w-44 py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                            <button onclick="loadStudents()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-cs-mint text-[#0B1214] font-bold text-xs hover:bg-cs-mint-hover transition-colors">Filter</button>
+                        </div>
+                    </div>
+
+                    <div class="custom-card overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-cs-surface/60 border-b border-cs-border text-[10px] uppercase tracking-wider text-cs-faint font-semibold">
+                                        <th class="p-4 pl-6">Student Name</th>
+                                        <th class="p-4">Email &amp; Phone</th>
+                                        <th class="p-4">Branch</th>
+                                        <th class="p-4">CGPA</th>
+                                        <th class="p-4">Skills</th>
+                                        <th class="p-4 pr-6 text-right">Verified</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="studentsTableBody" class="text-xs divide-y divide-cs-border"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 5: TPO NOTICES -->
+                <section id="tab-notices" class="tab-panel hidden flex-col gap-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <div class="custom-card p-6 h-fit">
+                            <h3 class="font-poppins font-bold text-base text-cs-text mb-1 flex items-center gap-2">
+                                <i class="fa-solid fa-bullhorn text-cs-mint"></i> Publish New Notice
+                            </h3>
+                            <p class="text-xs text-cs-muted mb-4">Appears immediately inside students' notification bell.</p>
+                            <form id="noticeForm" class="flex flex-col gap-3">
+                                <input type="text" id="noticeTitle" required placeholder="Notice Title (e.g. Google OA Schedule)" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                                <select id="noticeCategory" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                                    <option value="Drive Update">Drive Update</option>
+                                    <option value="Important">Important</option>
+                                    <option value="Schedule">Schedule</option>
+                                    <option value="General">General</option>
+                                </select>
+                                <textarea id="noticeMessage" required rows="4" placeholder="Write the announcement details for students..." class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint"></textarea>
+                                <button type="submit" class="mt-1 bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-2.5 rounded-xl text-xs shadow-sm transition-all">
+                                    Broadcast Notice
+                                </button>
+                            </form>
+                        </div>
+
+                        <div class="lg:col-span-2 custom-card p-6">
+                            <div class="flex items-center justify-between mb-4">
+                                <h3 class="font-poppins font-bold text-base text-cs-text">Published Announcements</h3>
+                                <span id="noticesCountBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cs-mint/15 text-cs-mint">0 Notices</span>
+                            </div>
+                            <div id="noticesList" class="flex flex-col gap-3"></div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Create / Edit Drive Modal -->
+    <div id="driveModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-cs-card border border-cs-border rounded-2xl w-full max-w-2xl p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button onclick="closeDriveModal()" class="absolute top-4 right-4 text-cs-muted hover:text-cs-text text-lg cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+            <h3 id="driveModalTitle" class="font-poppins font-bold text-lg text-cs-text mb-1">Post New Campus Drive</h3>
+            <p class="text-xs text-cs-muted mb-5">Fill in placement drive details for eligible students.</p>
+
+            <form id="driveForm" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <input type="hidden" id="driveEditId">
+                <div>
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Company Name *</label>
+                    <input type="text" id="driveCompany" required placeholder="e.g. Atlassian" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Job Profile / Role *</label>
+                    <input type="text" id="driveProfile" required placeholder="e.g. Software Engineer" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Package / CTC</label>
+                    <input type="text" id="drivePackage" placeholder="e.g. 22 LPA" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Location</label>
+                    <input type="text" id="driveLocation" placeholder="e.g. Bangalore / Hybrid" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Company Type</label>
+                    <select id="driveType" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                        <option value="Product-Based">Product-Based</option>
+                        <option value="Service-Based">Service-Based</option>
+                        <option value="Startup / Fintech">Startup / Fintech</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Minimum CGPA</label>
+                    <input type="number" id="driveMinCgpa" min="0" max="10" step="0.1" placeholder="e.g. 7.5" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Application Deadline</label>
+                    <input type="date" id="driveDeadline" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Interview Date</label>
+                    <input type="date" id="driveInterviewDate" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Required Skills (comma-separated)</label>
+                    <input type="text" id="driveSkills" placeholder="e.g. Java, Spring Boot, SQL, React" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                </div>
+                <div class="md:col-span-2">
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Eligibility Criteria *</label>
+                    <textarea id="driveEligibility" required rows="2" placeholder="e.g. B.Tech CSE/IT final-year students with no active backlogs" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint"></textarea>
+                </div>
+                <div>
+                    <label class="block text-[11px] font-semibold text-cs-muted mb-1">Drive Status</label>
+                    <select id="driveStatus" class="w-full py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                        <option value="OPEN">OPEN</option>
+                        <option value="CLOSED">CLOSED</option>
+                    </select>
+                </div>
+                <div class="md:col-span-2 flex justify-end gap-3 pt-2">
+                    <button type="button" onclick="closeDriveModal()" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-cs-surface border border-cs-border text-cs-muted hover:text-cs-text">Cancel</button>
+                    <button type="submit" id="saveDriveBtn" class="px-6 py-2.5 rounded-xl text-xs font-bold bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] shadow-md">Save Drive</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let allDrives = [];
+        let allApplications = [];
+        let allStudents = [];
+        let allNotices = [];
+
+        function esc(str) {
+            return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function toggleTheme() {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.theme = 'light';
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
+            }
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.className = `fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold ${
+                type === 'error'
+                    ? 'bg-red-500/15 border-red-500/40 text-red-300 backdrop-blur-md'
+                    : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 backdrop-blur-md'
+            }`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i> <span>${esc(msg)}</span>`;
+            setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-panel').forEach(p => {
+                p.classList.add('hidden');
+                p.classList.remove('flex');
+            });
+            const target = document.getElementById(`tab-${tabName}`);
+            if (target) {
+                target.classList.remove('hidden');
+                target.classList.add('flex');
+            }
+
+            const titles = {
+                overview: 'TPO Portal Overview',
+                drives: 'Manage Campus Drives',
+                applicants: 'Applicants Review',
+                students: 'Student Directory',
+                notices: 'TPO Announcements'
+            };
+            document.getElementById('pageTitle').textContent = titles[tabName] || 'TPO Portal';
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'nav-tab flex items-center gap-3 px-4 py-3 bg-cs-mint/10 text-cs-mint rounded-xl font-medium transition-all text-left w-full';
+                } else {
+                    btn.className = 'nav-tab flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full';
+                }
+            });
+
+            document.querySelectorAll('.nav-tab-mobile').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-bold bg-cs-mint/15 text-cs-mint whitespace-nowrap';
+                } else {
+                    btn.className = 'nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-medium text-cs-muted whitespace-nowrap';
+                }
+            });
+        }
+
+        async function loadStats() {
+            try {
+                const res = await fetch('/api/tpo/stats');
+                if (!res.ok) return;
+                const s = await res.json();
+                document.getElementById('statActiveDrives').textContent = s.activeDrives ?? 0;
+                document.getElementById('statTotalStudents').textContent = s.totalStudents ?? 0;
+                document.getElementById('statTotalApps').textContent = s.totalApplications ?? 0;
+                document.getElementById('statShortlisted').textContent = s.shortlistedCount ?? 0;
+            } catch (e) {
+                console.warn('Stats load error:', e);
+            }
+        }
+
+        async function loadDrives() {
+            try {
+                const res = await fetch('/api/drives');
+                allDrives = res.ok ? await res.json() : [];
+                renderDrives();
+                populateDriveFilter();
+                renderOverview();
+            } catch (e) {
+                console.warn('Drives load error:', e);
+            }
+        }
+
+        function populateDriveFilter() {
+            const select = document.getElementById('appDriveFilter');
+            const prev = select.value;
+            select.innerHTML = '<option value="all">All Drives</option>';
+            allDrives.forEach(d => {
+                const opt = document.createElement('option');
+                opt.value = String(d.id);
+                opt.textContent = `${d.companyName} — ${d.jobProfile}`;
+                select.appendChild(opt);
+            });
+            if ([...select.options].some(o => o.value === prev)) select.value = prev;
+        }
+
+        function renderDrives() {
+            const q = (document.getElementById('driveSearchInput').value || '').toLowerCase().trim();
+            const grid = document.getElementById('tpoDrivesGrid');
+            const filtered = allDrives.filter(d =>
+                !q || (d.companyName || '').toLowerCase().includes(q) || (d.jobProfile || '').toLowerCase().includes(q)
+            );
+
+            if (!filtered.length) {
+                grid.innerHTML = '<div class="md:col-span-2 xl:col-span-3 custom-card p-8 text-center text-xs text-cs-muted">No drives found. Click "Post New Drive" to create one.</div>';
+                return;
+            }
+
+            grid.innerHTML = filtered.map(d => {
+                const skills = (d.requiredSkills || '').split(',').map(s => s.trim()).filter(Boolean);
+                const isOpen = (d.driveStatus || 'OPEN').toUpperCase() === 'OPEN';
+                return `
+                    <div class="custom-card p-6 flex flex-col gap-3 hover:border-cs-mint/40 transition-all">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <h3 class="font-poppins font-bold text-lg text-cs-text">${esc(d.companyName)}</h3>
+                                <p class="text-xs text-cs-mint font-semibold">${esc(d.jobProfile)}</p>
+                            </div>
+                            <span class="text-[10px] font-bold px-2.5 py-1 rounded-md uppercase border ${isOpen ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-red-500/10 text-red-400 border-red-500/30'}">
+                                ${esc(d.driveStatus || 'OPEN')}
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${skills.map(s => `<span class="text-[10px] bg-cs-surface border border-cs-border text-cs-muted px-2 py-0.5 rounded">${esc(s)}</span>`).join('')}
+                        </div>
+                        <div class="text-xs text-cs-muted space-y-1">
+                            <div><i class="fa-solid fa-sack-dollar w-4 text-cs-mint"></i> CTC: <strong class="text-cs-text">${esc(d.packageLpa || 'TBA')}</strong> · ${esc(d.companyType || 'General')}</div>
+                            <div><i class="fa-solid fa-location-dot w-4 text-cs-mint"></i> Location: <strong class="text-cs-text">${esc(d.location || 'TBA')}</strong></div>
+                            <div><i class="fa-solid fa-graduation-cap w-4 text-cs-mint"></i> Min CGPA: <strong class="text-cs-text">${d.minCgpa ?? 'None'}</strong> · Interview: ${esc(d.interviewDate || 'TBA')}</div>
+                        </div>
+                        <p class="text-[11px] text-cs-faint line-clamp-2">${esc(d.eligibilityCriteria || '')}</p>
+                        <div class="mt-auto pt-3 border-t border-cs-border flex items-center justify-between gap-2">
+                            <a href="/api/drives/${d.id}/pdf" class="text-xs font-semibold text-cs-mint hover:underline flex items-center gap-1">
+                                <i class="fa-solid fa-file-pdf"></i> PDF
+                            </a>
+                            <div class="flex items-center gap-2">
+                                <button onclick="editDrive(${d.id})" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-cs-surface border border-cs-border text-cs-text hover:border-cs-mint">Edit</button>
+                                <button onclick="deleteDrive(${d.id})" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white transition-colors">Delete</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function openDriveModal(drive = null) {
+            document.getElementById('driveForm').reset();
+            document.getElementById('driveEditId').value = drive ? drive.id : '';
+            document.getElementById('driveModalTitle').textContent = drive ? `Edit Drive — ${drive.companyName}` : 'Post New Campus Drive';
+            document.getElementById('saveDriveBtn').textContent = drive ? 'Update Drive' : 'Save Drive';
+
+            if (drive) {
+                document.getElementById('driveCompany').value = drive.companyName || '';
+                document.getElementById('driveProfile').value = drive.jobProfile || '';
+                document.getElementById('drivePackage').value = drive.packageLpa || '';
+                document.getElementById('driveLocation').value = drive.location || '';
+                document.getElementById('driveType').value = drive.companyType || 'Product-Based';
+                document.getElementById('driveMinCgpa').value = drive.minCgpa ?? '';
+                document.getElementById('driveDeadline').value = drive.deadline || '';
+                document.getElementById('driveInterviewDate').value = drive.interviewDate || '';
+                document.getElementById('driveSkills').value = drive.requiredSkills || '';
+                document.getElementById('driveEligibility').value = drive.eligibilityCriteria || '';
+                document.getElementById('driveStatus').value = drive.driveStatus || 'OPEN';
+            }
+
+            const modal = document.getElementById('driveModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeDriveModal() {
+            const modal = document.getElementById('driveModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function editDrive(id) {
+            const d = allDrives.find(x => x.id === id);
+            if (d) openDriveModal(d);
+        }
+
+        async function deleteDrive(id) {
+            if (!confirm('Delete this drive and all its linked applications?')) return;
+            const res = await fetch(`/api/drives/${id}`, { method: 'DELETE' });
+            if (res.ok) {
+                showToast('Drive deleted');
+                await Promise.all([loadDrives(), loadApplications(), loadStats()]);
+            } else {
+                showToast('Failed to delete drive', 'error');
+            }
+        }
+
+        async function loadApplications() {
+            try {
+                const res = await fetch('/api/applications');
+                allApplications = res.ok ? await res.json() : [];
+                renderApplications();
+                renderOverview();
+            } catch (e) {
+                console.warn('Applications load error:', e);
+            }
+        }
+
+        function statusBadgeClass(status) {
+            if (status === 'Selected' || (status || '').includes('Shortlisted')) {
+                return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30';
+            }
+            if (status === 'Rejected') {
+                return 'bg-red-500/10 text-red-400 border-red-500/30';
+            }
+            return 'bg-yellow-500/10 text-yellow-400 border-yellow-500/30';
+        }
+
+        function renderApplications() {
+            const driveFilter = document.getElementById('appDriveFilter').value;
+            const statusFilter = document.getElementById('appStatusFilter').value;
+
+            const filtered = allApplications.filter(a => {
+                const matchDrive = driveFilter === 'all' || String(a.driveId) === driveFilter;
+                const matchStatus = statusFilter === 'all' || a.status === statusFilter;
+                return matchDrive && matchStatus;
+            });
+
+            document.getElementById('appCountLabel').textContent = `${filtered.length} application${filtered.length === 1 ? '' : 's'}`;
+            const tbody = document.getElementById('applicantsTableBody');
+
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-cs-muted">No matching applications found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(a => `
+                <tr class="hover:bg-cs-surface/40 transition-colors">
+                    <td class="p-4 pl-6">
+                        <div class="font-bold text-cs-text">${esc(a.studentName || 'Student')}</div>
+                        <div class="text-[11px] text-cs-muted">${esc(a.studentEmail)}</div>
+                    </td>
+                    <td class="p-4 text-cs-muted">${esc(a.studentBranch || 'N/A')} · CGPA <strong class="text-cs-text">${a.studentCgpa ?? 'N/A'}</strong></td>
+                    <td class="p-4">
+                        <div class="font-semibold text-cs-text">${esc(a.companyName)}</div>
+                        <div class="text-[11px] text-cs-mint">${esc(a.jobProfile)}</div>
+                    </td>
+                    <td class="p-4">
+                        <span class="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold border ${statusBadgeClass(a.status)}">${esc(a.status)}</span>
+                    </td>
+                    <td class="p-4 pr-6 text-right">
+                        <select onchange="updateApplicationStatus(${a.id}, this.value)" class="py-1.5 px-3 rounded-lg text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint cursor-pointer">
+                            <option value="Under Review" ${a.status === 'Under Review' ? 'selected' : ''}>Under Review</option>
+                            <option value="Shortlisted (OA Sent)" ${a.status === 'Shortlisted (OA Sent)' ? 'selected' : ''}>Shortlisted (OA Sent)</option>
+                            <option value="Selected" ${a.status === 'Selected' ? 'selected' : ''}>Selected</option>
+                            <option value="Rejected" ${a.status === 'Rejected' ? 'selected' : ''}>Rejected</option>
+                        </select>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function updateApplicationStatus(appId, status) {
+            const res = await fetch(`/api/applications/${appId}/status`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status })
+            });
+            if (res.ok) {
+                showToast(`Application updated to ${status}`);
+                await Promise.all([loadApplications(), loadStats()]);
+            } else {
+                showToast('Failed to update status', 'error');
+            }
+        }
+
+        async function loadStudents() {
+            try {
+                const branch = document.getElementById('studentBranchFilter').value;
+                const minCgpa = document.getElementById('studentMinCgpaFilter').value;
+                const params = new URLSearchParams();
+                if (branch && branch !== 'all') params.set('branch', branch);
+                if (minCgpa) params.set('minCgpa', minCgpa);
+
+                const res = await fetch(`/api/tpo/students?${params.toString()}`);
+                allStudents = res.ok ? await res.json() : [];
+                renderStudents();
+            } catch (e) {
+                console.warn('Students load error:', e);
+            }
+        }
+
+        function renderStudents() {
+            const q = (document.getElementById('studentSearchInput').value || '').toLowerCase().trim();
+            const filtered = allStudents.filter(s =>
+                !q ||
+                (s.name || '').toLowerCase().includes(q) ||
+                (s.email || '').toLowerCase().includes(q) ||
+                (s.skills || '').toLowerCase().includes(q)
+            );
+            const tbody = document.getElementById('studentsTableBody');
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="6" class="p-6 text-center text-cs-muted">No matching students found.</td></tr>';
+                return;
+            }
+            tbody.innerHTML = filtered.map(s => `
+                <tr class="hover:bg-cs-surface/40 transition-colors">
+                    <td class="p-4 pl-6 font-bold text-cs-text">${esc(s.name)}</td>
+                    <td class="p-4">
+                        <div class="text-cs-text">${esc(s.email)}</div>
+                        <div class="text-[11px] text-cs-muted">${esc(s.phone || 'No phone')}</div>
+                    </td>
+                    <td class="p-4 text-cs-muted">${esc(s.branch || 'N/A')}</td>
+                    <td class="p-4 font-bold text-cs-mint">${s.cgpa ?? 0}</td>
+                    <td class="p-4 text-cs-muted max-w-xs truncate">${esc(s.skills || 'Not added')}</td>
+                    <td class="p-4 pr-6 text-right">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${s.emailVerified ? 'bg-emerald-500/10 text-emerald-400' : 'bg-yellow-500/10 text-yellow-400'}">
+                            ${s.emailVerified ? 'Verified' : 'Pending OTP'}
+                        </span>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function loadNotices() {
+            try {
+                const res = await fetch('/api/notices');
+                allNotices = res.ok ? await res.json() : [];
+                document.getElementById('noticesCountBadge').textContent = `${allNotices.length} Notice${allNotices.length === 1 ? '' : 's'}`;
+                const list = document.getElementById('noticesList');
+                if (!allNotices.length) {
+                    list.innerHTML = '<p class="text-xs text-cs-muted">No notices broadcast yet.</p>';
+                    return;
+                }
+                list.innerHTML = allNotices.map(n => `
+                    <div class="p-4 rounded-xl bg-cs-surface border border-cs-border flex items-start justify-between gap-4">
+                        <div>
+                            <div class="flex items-center gap-2 mb-1">
+                                <span class="font-bold text-sm text-cs-text">${esc(n.title)}</span>
+                                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-cs-mint/15 text-cs-mint">${esc(n.category || 'Notice')}</span>
+                            </div>
+                            <p class="text-xs text-cs-muted leading-relaxed">${esc(n.message)}</p>
+                        </div>
+                        <button onclick="deleteNotice(${n.id})" class="text-red-400 hover:text-red-300 p-1.5 rounded-lg hover:bg-red-500/10 transition-colors" title="Delete Notice">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                `).join('');
+            } catch (e) {
+                console.warn('Notices load error:', e);
+            }
+        }
+
+        async function deleteNotice(id) {
+            const res = await fetch(`/api/notices/${id}`, { method: 'DELETE' });
+            if (res.ok) {
+                showToast('Notice removed');
+                await Promise.all([loadNotices(), loadStats()]);
+            }
+        }
+
+        function renderOverview() {
+            const drivesEl = document.getElementById('overviewDrivesList');
+            if (!allDrives.length) {
+                drivesEl.innerHTML = '<p class="text-xs text-cs-muted">No campus drives posted yet.</p>';
+            } else {
+                drivesEl.innerHTML = allDrives.slice(0, 4).map(d => `
+                    <div class="p-3.5 rounded-xl bg-cs-surface border border-cs-border flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-bold text-sm text-cs-text">${esc(d.companyName)}</div>
+                            <div class="text-[11px] text-cs-muted">${esc(d.jobProfile)} · ${esc(d.packageLpa || 'TBA')}</div>
+                        </div>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-cs-mint/15 text-cs-mint">${esc(d.driveStatus || 'OPEN')}</span>
+                    </div>
+                `).join('');
+            }
+
+            const appsEl = document.getElementById('overviewAppsList');
+            if (!allApplications.length) {
+                appsEl.innerHTML = '<p class="text-xs text-cs-muted">No student applications yet.</p>';
+            } else {
+                appsEl.innerHTML = allApplications.slice(0, 4).map(a => `
+                    <div class="p-3.5 rounded-xl bg-cs-surface border border-cs-border flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-bold text-sm text-cs-text">${esc(a.studentName || a.studentEmail)}</div>
+                            <div class="text-[11px] text-cs-muted">${esc(a.companyName)} — ${esc(a.jobProfile)}</div>
+                        </div>
+                        <span class="text-[10px] font-semibold px-2.5 py-1 rounded-full border ${statusBadgeClass(a.status)}">${esc(a.status)}</span>
+                    </div>
+                `).join('');
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const details = JSON.parse(localStorage.getItem('cc_display_details') || '{}');
+            const role = localStorage.getItem('cc_current_role') || 'TPO';
+            const displayName = details['Name'] || role;
+
+            document.getElementById('displayName').textContent = displayName.split(' ')[0];
+            document.getElementById('welcomeName').textContent = displayName.split(' ')[0];
+            document.getElementById('displayRole').textContent = details['College UID'] ? `UID: ${details['College UID']}` : role;
+            document.getElementById('displayInitial').textContent = displayName.charAt(0).toUpperCase();
+
+            const doLogout = () => {
+                localStorage.removeItem('cc_session');
+                localStorage.removeItem('cc_current_role');
+                localStorage.removeItem('cc_display_details');
+                window.location.href = 'test.html';
+            };
+            document.getElementById('logoutBtn').addEventListener('click', doLogout);
+            document.getElementById('logoutBtnMobile').addEventListener('click', doLogout);
+
+            document.querySelectorAll('.nav-tab, .nav-tab-mobile').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            document.getElementById('driveSearchInput').addEventListener('input', renderDrives);
+            document.getElementById('appDriveFilter').addEventListener('change', renderApplications);
+            document.getElementById('appStatusFilter').addEventListener('change', renderApplications);
+            document.getElementById('studentSearchInput').addEventListener('input', renderStudents);
+
+            document.getElementById('driveForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const editId = document.getElementById('driveEditId').value;
+                const payload = {
+                    companyName: document.getElementById('driveCompany').value.trim(),
+                    jobProfile: document.getElementById('driveProfile').value.trim(),
+                    packageLpa: document.getElementById('drivePackage').value.trim() || null,
+                    location: document.getElementById('driveLocation').value.trim() || null,
+                    companyType: document.getElementById('driveType').value,
+                    minCgpa: document.getElementById('driveMinCgpa').value ? parseFloat(document.getElementById('driveMinCgpa').value) : null,
+                    deadline: document.getElementById('driveDeadline').value || null,
+                    interviewDate: document.getElementById('driveInterviewDate').value || null,
+                    requiredSkills: document.getElementById('driveSkills').value.trim() || null,
+                    eligibilityCriteria: document.getElementById('driveEligibility').value.trim(),
+                    driveStatus: document.getElementById('driveStatus').value
+                };
+
+                const url = editId ? `/api/drives/${editId}` : '/api/drives';
+                const method = editId ? 'PUT' : 'POST';
+                const res = await fetch(url, {
+                    method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    closeDriveModal();
+                    showToast(editId ? 'Drive updated!' : 'New drive published!');
+                    await Promise.all([loadDrives(), loadStats()]);
+                } else {
+                    showToast('Failed to save drive', 'error');
+                }
+            });
+
+            document.getElementById('noticeForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const payload = {
+                    title: document.getElementById('noticeTitle').value.trim(),
+                    category: document.getElementById('noticeCategory').value,
+                    message: document.getElementById('noticeMessage').value.trim(),
+                    postedBy: displayName
+                };
+                const res = await fetch('/api/notices', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    document.getElementById('noticeForm').reset();
+                    showToast('Notice broadcast to students!');
+                    await Promise.all([loadNotices(), loadStats()]);
+                } else {
+                    showToast('Failed to publish notice', 'error');
+                }
+            });
+
+            await Promise.all([loadStats(), loadDrives(), loadApplications(), loadStudents(), loadNotices()]);
+        });
+    </script>
+</body>
+</html>
