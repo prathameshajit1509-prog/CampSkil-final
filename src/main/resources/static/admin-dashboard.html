@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Portal | CampSkil</title>
+    <script>
+        (function () {
+            if (localStorage.getItem('cc_session') !== 'active') {
+                window.location.replace('test.html');
+                return;
+            }
+            const role = localStorage.getItem('cc_current_role') || 'Student';
+            if (role === 'TPO') {
+                window.location.replace('tpo-dashboard.html');
+            } else if (role !== 'Super Admin') {
+                window.location.replace('dashboard.html');
+            }
+        })();
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.documentElement.classList.add('dark');
+        } else {
+            document.documentElement.classList.remove('dark');
+        }
+
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], poppins: ['Poppins', 'sans-serif'] },
+                    colors: {
+                        cs: {
+                            bg: 'var(--cs-bg)', surface: 'var(--cs-surface)', card: 'var(--cs-card)',
+                            elevated: 'var(--cs-elevated)', mint: 'var(--cs-mint)', 'mint-hover': 'var(--cs-mint-hover)',
+                            text: 'var(--cs-text)', muted: 'var(--cs-text-secondary)', faint: 'var(--cs-faint)', border: 'var(--cs-border)'
+                        }
+                    }
+                }
+            }
+        };
+    </script>
+    <style type="text/tailwindcss">
+        @layer base {
+            :root {
+                --cs-bg: #F0F9FF; --cs-surface: #F0F9FF; --cs-card: #FFFFFF; --cs-elevated: #F8FAFC;
+                --cs-mint: #48B0CA; --cs-mint-hover: #3695AB; --cs-text: #1E293B; --cs-text-secondary: #64748B;
+                --cs-faint: #94A3B8; --cs-border: rgba(14, 165, 233, 0.15); --cs-shadow: 0 4px 20px rgba(0,0,0,0.04);
+            }
+            .dark {
+                --cs-bg: #0B1113; --cs-surface: #121A1C; --cs-card: #192426; --cs-elevated: #202D30;
+                --cs-mint: #48B0CA; --cs-mint-hover: #58C0D9; --cs-text: #EBF3F5; --cs-text-secondary: #A3B1B4;
+                --cs-faint: #657477; --cs-border: #202D30; --cs-shadow: 0 4px 20px rgba(0,0,0,0.3);
+            }
+        }
+        body { background-color: var(--cs-bg); color: var(--cs-text); }
+        .custom-card { background-color: var(--cs-card); border: 1px solid var(--cs-border); border-radius: 1rem; box-shadow: var(--cs-shadow); }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--cs-border); border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--cs-mint); }
+        input, select, textarea { color: var(--cs-text); }
+    </style>
+</head>
+<body class="font-sans antialiased h-screen overflow-hidden flex transition-colors duration-300">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 hidden items-center gap-3 px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold transition-all"></div>
+
+    <!-- Sidebar -->
+    <aside class="w-64 bg-cs-surface border-r border-cs-border hidden lg:flex flex-col h-screen relative z-20 shrink-0 transition-colors duration-300">
+        <div class="h-28 flex items-center justify-center p-4 border-b border-cs-border">
+            <img src="LOGO 2.png" alt="CampSkil Logo" class="h-24 w-auto object-contain drop-shadow-sm transition-all duration-300 dark:invert-0 dark:hue-rotate-0 invert hue-rotate-180">
+        </div>
+
+        <div class="flex-1 overflow-y-auto px-4 py-6">
+            <p class="text-[11px] font-bold text-cs-faint uppercase tracking-wider mb-4">Super Admin Console</p>
+            <nav class="flex flex-col gap-2">
+                <button data-tab="overview" class="nav-tab flex items-center gap-3 px-4 py-3 bg-cs-mint/10 text-cs-mint rounded-xl font-medium transition-all text-left w-full">
+                    <i class="fa-solid fa-gauge-high w-5 text-center"></i> Overview
+                </button>
+                <button data-tab="tpo-requests" class="nav-tab flex items-center justify-between px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full">
+                    <span class="flex items-center gap-3"><i class="fa-solid fa-user-shield w-5 text-center"></i> TPO Approvals</span>
+                    <span id="sidebarPendingBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400">0</span>
+                </button>
+                <button data-tab="users" class="nav-tab flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full">
+                    <i class="fa-solid fa-users-gear w-5 text-center"></i> Users &amp; Roles
+                </button>
+                <button data-tab="platform" class="nav-tab flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full">
+                    <i class="fa-solid fa-layer-group w-5 text-center"></i> Drives &amp; Skills
+                </button>
+            </nav>
+
+            <p class="text-[11px] font-bold text-cs-faint uppercase tracking-wider mt-8 mb-4">Portals</p>
+            <nav class="flex flex-col gap-2">
+                <a href="tpo-dashboard.html" class="flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all">
+                    <i class="fa-solid fa-briefcase w-5 text-center"></i> Open TPO Portal
+                </a>
+                <a href="/h2-console" target="_blank" class="flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all">
+                    <i class="fa-solid fa-database w-5 text-center"></i> H2 DB Console
+                </a>
+            </nav>
+        </div>
+
+        <div class="p-4 border-t border-cs-border">
+            <button id="logoutBtn" class="flex items-center gap-3 px-4 py-3 w-full text-red-400 hover:text-red-300 hover:bg-red-400/10 rounded-xl font-medium transition-all">
+                <i class="fa-solid fa-right-from-bracket w-5 text-center"></i> Log Out
+            </button>
+        </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="flex-1 flex flex-col h-screen overflow-hidden bg-cs-bg transition-colors duration-300">
+        <!-- Header -->
+        <header class="h-20 bg-cs-bg border-b border-cs-border flex items-center justify-between px-6 lg:px-8 shrink-0 z-30">
+            <div class="flex items-center gap-3">
+                <h1 id="pageTitle" class="font-poppins font-bold text-xl text-cs-text tracking-tight">Admin Control Center</h1>
+                <span class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                    <i class="fa-solid fa-crown"></i> Super Admin
+                </span>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <button onclick="refreshAll()" class="hidden sm:inline-flex items-center gap-2 bg-cs-surface hover:bg-cs-elevated text-cs-text border border-cs-border font-semibold py-2 px-4 rounded-xl text-xs transition-all">
+                    <i class="fa-solid fa-rotate"></i> Refresh
+                </button>
+                <button onclick="toggleTheme()" class="w-10 h-10 rounded-full bg-cs-surface border border-cs-border flex items-center justify-center text-cs-muted hover:text-cs-mint transition-colors" title="Toggle Theme">
+                    <i class="fa-solid fa-moon dark:hidden"></i>
+                    <i class="fa-solid fa-sun hidden dark:block"></i>
+                </button>
+                <div class="flex items-center gap-3 pl-4 border-l border-cs-border">
+                    <div class="text-right hidden md:block">
+                        <div id="displayName" class="text-sm font-bold text-cs-text tracking-wide uppercase">ADMIN</div>
+                        <div id="displayRole" class="text-[10px] text-cs-faint font-medium">Super Admin</div>
+                    </div>
+                    <div class="w-10 h-10 rounded-full bg-cs-mint text-[#0B1214] flex items-center justify-center font-bold text-lg shadow-sm border border-cs-mint-hover">
+                        <span id="displayInitial">A</span>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Mobile Quick Nav -->
+        <div class="lg:hidden flex items-center gap-2 overflow-x-auto px-4 py-2.5 border-b border-cs-border bg-cs-surface shrink-0">
+            <button data-tab="overview" class="nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-bold bg-cs-mint/15 text-cs-mint whitespace-nowrap">Overview</button>
+            <button data-tab="tpo-requests" class="nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-medium text-cs-muted whitespace-nowrap">TPO Approvals</button>
+            <button data-tab="users" class="nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-medium text-cs-muted whitespace-nowrap">Users &amp; Roles</button>
+            <button data-tab="platform" class="nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-medium text-cs-muted whitespace-nowrap">Drives &amp; Skills</button>
+            <a href="tpo-dashboard.html" class="px-3 py-1.5 rounded-lg text-xs font-medium text-cs-mint whitespace-nowrap">TPO View</a>
+            <button id="logoutBtnMobile" class="ml-auto px-3 py-1.5 rounded-lg text-xs font-semibold text-red-400 whitespace-nowrap">Log Out</button>
+        </div>
+
+        <!-- Scrollable Workspace -->
+        <div class="flex-1 overflow-y-auto p-6 lg:p-8 relative z-10">
+            <div class="max-w-[1400px] mx-auto flex flex-col gap-6">
+
+                <!-- TAB 1: OVERVIEW -->
+                <section id="tab-overview" class="tab-panel flex flex-col gap-6">
+                    <div class="custom-card p-6 lg:p-8 bg-gradient-to-br from-cs-card to-cs-surface relative overflow-hidden">
+                        <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                            <div>
+                                <h2 class="font-poppins font-bold text-2xl lg:text-3xl text-cs-text mb-2">Welcome, <span id="welcomeName" class="text-cs-mint">Admin</span>!</h2>
+                                <p class="text-sm text-cs-muted">Review pending Placement Officer requests, manage account roles across CampSkil, and monitor campus drives.</p>
+                            </div>
+                            <div class="flex flex-wrap gap-3">
+                                <button onclick="switchTab('tpo-requests')" class="bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-2.5 px-5 rounded-xl text-xs shadow-md transition-all flex items-center gap-2">
+                                    <i class="fa-solid fa-user-check"></i> Review TPO Requests
+                                </button>
+                                <a href="tpo-dashboard.html" class="bg-cs-elevated hover:bg-cs-surface text-cs-text border border-cs-border font-semibold py-2.5 px-5 rounded-xl text-xs transition-all flex items-center gap-2">
+                                    <i class="fa-solid fa-briefcase text-cs-mint"></i> TPO Portal
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- KPI Grid -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                        <div class="custom-card p-6 flex items-center justify-between">
+                            <div>
+                                <h3 id="statTotalUsers" class="text-3xl font-bold text-cs-text">0</h3>
+                                <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Total Accounts</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-cs-mint/10 text-cs-mint flex items-center justify-center text-xl"><i class="fa-solid fa-users"></i></div>
+                        </div>
+                        <div class="custom-card p-6 flex items-center justify-between">
+                            <div>
+                                <h3 id="statPendingTpos" class="text-3xl font-bold text-yellow-400">0</h3>
+                                <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Pending TPOs</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-yellow-500/10 text-yellow-400 flex items-center justify-center text-xl"><i class="fa-solid fa-hourglass-half"></i></div>
+                        </div>
+                        <div class="custom-card p-6 flex items-center justify-between">
+                            <div>
+                                <h3 id="statOpenDrives" class="text-3xl font-bold text-cs-text">0</h3>
+                                <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Open Campus Drives</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-cs-mint/10 text-cs-mint flex items-center justify-center text-xl"><i class="fa-solid fa-building"></i></div>
+                        </div>
+                        <div class="custom-card p-6 flex items-center justify-between">
+                            <div>
+                                <h3 id="statTotalApps" class="text-3xl font-bold text-cs-text">0</h3>
+                                <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Total Applications</p>
+                            </div>
+                            <div class="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-xl"><i class="fa-solid fa-file-circle-check"></i></div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                        <div class="custom-card overflow-hidden">
+                            <div class="p-5 border-b border-cs-border flex justify-between items-center">
+                                <h3 class="font-poppins font-bold text-base text-cs-text">Pending TPO Access Requests</h3>
+                                <button onclick="switchTab('tpo-requests')" class="text-xs font-semibold text-cs-mint hover:underline">View Queue</button>
+                            </div>
+                            <div id="overviewPendingTpos" class="p-5 flex flex-col gap-3">
+                                <p class="text-xs text-cs-muted">Loading requests...</p>
+                            </div>
+                        </div>
+
+                        <div class="custom-card overflow-hidden">
+                            <div class="p-5 border-b border-cs-border flex justify-between items-center">
+                                <h3 class="font-poppins font-bold text-base text-cs-text">Platform Role Breakdown</h3>
+                                <button onclick="switchTab('users')" class="text-xs font-semibold text-cs-mint hover:underline">Manage Users</button>
+                            </div>
+                            <div id="overviewRoleStats" class="p-5 grid grid-cols-3 gap-4">
+                                <div class="p-4 rounded-xl bg-cs-surface border border-cs-border text-center">
+                                    <div id="breakdownStudents" class="text-2xl font-bold text-cs-text">0</div>
+                                    <div class="text-[11px] text-cs-muted mt-1">Students</div>
+                                </div>
+                                <div class="p-4 rounded-xl bg-cs-surface border border-cs-border text-center">
+                                    <div id="breakdownTpos" class="text-2xl font-bold text-cs-mint">0</div>
+                                    <div class="text-[11px] text-cs-muted mt-1">Approved TPOs</div>
+                                </div>
+                                <div class="p-4 rounded-xl bg-cs-surface border border-cs-border text-center">
+                                    <div id="breakdownAdmins" class="text-2xl font-bold text-purple-300">0</div>
+                                    <div class="text-[11px] text-cs-muted mt-1">Admins</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: TPO APPROVALS -->
+                <section id="tab-tpo-requests" class="tab-panel hidden flex-col gap-6">
+                    <div class="custom-card p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+                        <div>
+                            <h3 class="font-poppins font-bold text-base text-cs-text">Placement Officer (TPO) Requests</h3>
+                            <p class="text-xs text-cs-muted">Approve or decline TPO portal access requests submitted from the login page.</p>
+                        </div>
+                        <select id="tpoStatusFilter" class="w-full sm:w-48 py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                            <option value="all">All Requests</option>
+                            <option value="PENDING">Pending Only</option>
+                            <option value="APPROVED">Approved</option>
+                            <option value="REJECTED">Rejected</option>
+                        </select>
+                    </div>
+
+                    <div class="custom-card overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-cs-surface/60 border-b border-cs-border text-[10px] uppercase tracking-wider text-cs-faint font-semibold">
+                                        <th class="p-4 pl-6">Officer Name</th>
+                                        <th class="p-4">Official Email</th>
+                                        <th class="p-4">College UID</th>
+                                        <th class="p-4">Status</th>
+                                        <th class="p-4 pr-6 text-right">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tpoRequestsTableBody" class="text-xs divide-y divide-cs-border"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: USERS & ROLES -->
+                <section id="tab-users" class="tab-panel hidden flex-col gap-6">
+                    <div class="custom-card p-4 flex flex-col md:flex-row items-center justify-between gap-4">
+                        <div class="relative w-full md:w-80 flex items-center">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-cs-faint text-xs"></i>
+                            <input type="text" id="userSearchInput" placeholder="Search by name, email, or UID..." class="w-full py-2.5 pl-9 pr-4 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                        </div>
+                        <div class="flex items-center gap-3 w-full md:w-auto">
+                            <select id="userRoleFilter" class="w-full md:w-48 py-2.5 px-3.5 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint">
+                                <option value="all">All Roles</option>
+                                <option value="ROLE_STUDENT">Students</option>
+                                <option value="ROLE_TPO">TPOs</option>
+                                <option value="ROLE_ADMIN">Admins</option>
+                            </select>
+                            <span id="usersCountLabel" class="text-xs font-semibold text-cs-muted whitespace-nowrap">0 users</span>
+                        </div>
+                    </div>
+
+                    <div class="custom-card overflow-hidden">
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-cs-surface/60 border-b border-cs-border text-[10px] uppercase tracking-wider text-cs-faint font-semibold">
+                                        <th class="p-4 pl-6">User</th>
+                                        <th class="p-4">Details</th>
+                                        <th class="p-4">Status</th>
+                                        <th class="p-4">Role</th>
+                                        <th class="p-4 pr-6 text-right">Remove</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="usersTableBody" class="text-xs divide-y divide-cs-border"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 4: DRIVES & SKILLS -->
+                <section id="tab-platform" class="tab-panel hidden flex-col gap-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Job Role Skill Mappings -->
+                        <div class="custom-card p-6 flex flex-col gap-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-poppins font-bold text-base text-cs-text">Job Role Skill Mappings</h3>
+                                <span id="jobRolesCount" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-cs-mint/15 text-cs-mint">0 Roles</span>
+                            </div>
+                            <form id="jobRoleForm" class="flex flex-col gap-3 p-4 rounded-xl bg-cs-surface border border-cs-border">
+                                <input type="text" id="newRoleTitle" required placeholder="Role Title (e.g. Cloud Engineer)" class="w-full py-2 px-3 rounded-lg text-xs bg-cs-card border border-cs-border focus:outline-none focus:border-cs-mint">
+                                <input type="text" id="newRoleSkills" required placeholder="Skills (comma-separated, e.g. AWS, Docker, Linux)" class="w-full py-2 px-3 rounded-lg text-xs bg-cs-card border border-cs-border focus:outline-none focus:border-cs-mint">
+                                <button type="submit" class="bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-2 rounded-lg text-xs transition-all">Add Role Mapping</button>
+                            </form>
+                            <div id="jobRolesList" class="flex flex-col gap-3"></div>
+                        </div>
+
+                        <!-- Campus Drives Oversight -->
+                        <div class="custom-card p-6 flex flex-col gap-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-poppins font-bold text-base text-cs-text">Campus Drives Oversight</h3>
+                                <a href="tpo-dashboard.html" class="text-xs font-semibold text-cs-mint hover:underline">Manage in TPO Portal →</a>
+                            </div>
+                            <div id="adminDrivesList" class="flex flex-col gap-3"></div>
+                        </div>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let tpoRequests = [];
+        let allUsers = [];
+        let allDrives = [];
+        let allJobRoles = [];
+
+        function esc(str) {
+            return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function toggleTheme() {
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.theme = 'light';
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.theme = 'dark';
+            }
+        }
+
+        function showToast(msg, type = 'success') {
+            const toast = document.getElementById('toast');
+            toast.className = `fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold ${
+                type === 'error'
+                    ? 'bg-red-500/15 border-red-500/40 text-red-300 backdrop-blur-md'
+                    : 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 backdrop-blur-md'
+            }`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-exclamation' : 'fa-circle-check'}"></i> <span>${esc(msg)}</span>`;
+            setTimeout(() => toast.classList.add('hidden'), 3200);
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-panel').forEach(p => {
+                p.classList.add('hidden');
+                p.classList.remove('flex');
+            });
+            const target = document.getElementById(`tab-${tabName}`);
+            if (target) {
+                target.classList.remove('hidden');
+                target.classList.add('flex');
+            }
+
+            const titles = {
+                overview: 'Admin Control Center',
+                'tpo-requests': 'TPO Access Approvals',
+                users: 'Users & Role Management',
+                platform: 'Drives & Skill Mappings'
+            };
+            document.getElementById('pageTitle').textContent = titles[tabName] || 'Admin Portal';
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'nav-tab flex items-center justify-between px-4 py-3 bg-cs-mint/10 text-cs-mint rounded-xl font-medium transition-all text-left w-full';
+                } else {
+                    btn.className = 'nav-tab flex items-center justify-between px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full';
+                }
+            });
+
+            document.querySelectorAll('.nav-tab-mobile').forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.className = 'nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-bold bg-cs-mint/15 text-cs-mint whitespace-nowrap';
+                } else {
+                    btn.className = 'nav-tab-mobile px-3 py-1.5 rounded-lg text-xs font-medium text-cs-muted whitespace-nowrap';
+                }
+            });
+        }
+
+        function statusBadge(status) {
+            const s = (status || 'PENDING').toUpperCase();
+            if (s === 'APPROVED') return '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">APPROVED</span>';
+            if (s === 'REJECTED') return '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-500/10 text-red-400 border border-red-500/30">REJECTED</span>';
+            return '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-yellow-500/10 text-yellow-400 border border-yellow-500/30">PENDING</span>';
+        }
+
+        async function loadAdminStats() {
+            try {
+                const res = await fetch('/api/admin/stats');
+                if (!res.ok) return;
+                const s = await res.json();
+                document.getElementById('statTotalUsers').textContent = s.totalUsers ?? 0;
+                document.getElementById('statPendingTpos').textContent = s.pendingTpos ?? 0;
+                document.getElementById('statOpenDrives').textContent = s.openDrives ?? 0;
+                document.getElementById('statTotalApps').textContent = s.totalApplications ?? 0;
+
+                document.getElementById('breakdownStudents').textContent = s.totalStudents ?? 0;
+                document.getElementById('breakdownTpos').textContent = s.approvedTpos ?? 0;
+                document.getElementById('breakdownAdmins').textContent = s.totalAdmins ?? 0;
+
+                const badge = document.getElementById('sidebarPendingBadge');
+                if (s.pendingTpos > 0) {
+                    badge.textContent = s.pendingTpos;
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            } catch (e) {
+                console.warn('Admin stats load error:', e);
+            }
+        }
+
+        async function loadTpoRequests() {
+            try {
+                const res = await fetch('/api/admin/tpo-requests');
+                tpoRequests = res.ok ? await res.json() : [];
+                renderTpoRequests();
+                renderOverviewPending();
+            } catch (e) {
+                console.warn('TPO requests load error:', e);
+            }
+        }
+
+        function renderOverviewPending() {
+            const box = document.getElementById('overviewPendingTpos');
+            const pending = tpoRequests.filter(t => (t.accountStatus || '').toUpperCase() === 'PENDING');
+            if (!pending.length) {
+                box.innerHTML = '<p class="text-xs text-cs-muted">No pending TPO requests right now.</p>';
+                return;
+            }
+            box.innerHTML = pending.slice(0, 4).map(t => `
+                <div class="p-3.5 rounded-xl bg-cs-surface border border-cs-border flex items-center justify-between gap-3">
+                    <div>
+                        <div class="font-bold text-sm text-cs-text">${esc(t.name)}</div>
+                        <div class="text-[11px] text-cs-muted">${esc(t.email)} · UID: ${esc(t.collegeUid || 'N/A')}</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="setTpoStatus(${t.id}, 'APPROVED', '${esc(t.email)}')" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500 hover:text-white text-[11px] font-bold transition-colors">Approve</button>
+                        <button onclick="setTpoStatus(${t.id}, 'REJECTED', '${esc(t.email)}')" class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white text-[11px] font-bold transition-colors">Decline</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function renderTpoRequests() {
+            const filter = document.getElementById('tpoStatusFilter').value;
+            const filtered = tpoRequests.filter(t => filter === 'all' || (t.accountStatus || '').toUpperCase() === filter);
+            const tbody = document.getElementById('tpoRequestsTableBody');
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-cs-muted">No TPO accounts match this filter.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(t => `
+                <tr class="hover:bg-cs-surface/40 transition-colors">
+                    <td class="p-4 pl-6 font-bold text-cs-text">${esc(t.name)}</td>
+                    <td class="p-4 text-cs-muted">${esc(t.email)}</td>
+                    <td class="p-4 font-mono text-cs-text">${esc(t.collegeUid || 'N/A')}</td>
+                    <td class="p-4">${statusBadge(t.accountStatus)}</td>
+                    <td class="p-4 pr-6 text-right">
+                        <div class="inline-flex items-center gap-2">
+                            ${(t.accountStatus !== 'APPROVED') ? `<button onclick="setTpoStatus(${t.id}, 'APPROVED', '${esc(t.email)}')" class="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 hover:bg-emerald-500 hover:text-white font-bold transition-colors">Approve</button>` : ''}
+                            ${(t.accountStatus !== 'REJECTED') ? `<button onclick="setTpoStatus(${t.id}, 'REJECTED', '${esc(t.email)}')" class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white font-bold transition-colors">Decline</button>` : ''}
+                        </div>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function setTpoStatus(id, status, email) {
+            const res = await fetch(`/api/admin/tpo-requests/${id}/status`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status })
+            });
+            if (res.ok) {
+                // Sync localStorage cc_tpos if present on this browser
+                try {
+                    const localTpos = JSON.parse(localStorage.getItem('cc_tpos') || '[]');
+                    const idx = localTpos.findIndex(t => t.email && t.email.toLowerCase() === (email || '').toLowerCase());
+                    if (idx !== -1) {
+                        localTpos[idx].status = status.toLowerCase();
+                        localStorage.setItem('cc_tpos', JSON.stringify(localTpos));
+                    }
+                } catch (e) {}
+
+                showToast(`TPO request ${status.toLowerCase()}`);
+                await refreshAll();
+            } else {
+                const err = await res.json().catch(() => ({}));
+                showToast(err.error || 'Failed to update TPO status', 'error');
+            }
+        }
+
+        async function loadUsers() {
+            try {
+                const res = await fetch('/api/users');
+                allUsers = res.ok ? await res.json() : [];
+                renderUsers();
+            } catch (e) {
+                console.warn('Users load error:', e);
+            }
+        }
+
+        function renderUsers() {
+            const q = (document.getElementById('userSearchInput').value || '').toLowerCase().trim();
+            const roleFilter = document.getElementById('userRoleFilter').value;
+
+            const filtered = allUsers.filter(u => {
+                const roles = Array.isArray(u.roles) ? u.roles : [];
+                const matchRole = roleFilter === 'all' || roles.includes(roleFilter);
+                const matchQuery = !q ||
+                    (u.fullName || '').toLowerCase().includes(q) ||
+                    (u.email || '').toLowerCase().includes(q) ||
+                    (u.collegeUid || '').toLowerCase().includes(q);
+                return matchRole && matchQuery;
+            });
+
+            document.getElementById('usersCountLabel').textContent = `${filtered.length} user${filtered.length === 1 ? '' : 's'}`;
+            const tbody = document.getElementById('usersTableBody');
+            if (!filtered.length) {
+                tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-cs-muted">No matching accounts found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(u => {
+                const primaryRole = (u.roles || []).includes('ROLE_ADMIN') ? 'ROLE_ADMIN'
+                    : (u.roles || []).includes('ROLE_TPO') ? 'ROLE_TPO'
+                    : 'ROLE_STUDENT';
+                const isProtected = (u.email || '').toLowerCase() === 'admin@campusconnect.com';
+
+                return `
+                    <tr class="hover:bg-cs-surface/40 transition-colors">
+                        <td class="p-4 pl-6">
+                            <div class="font-bold text-cs-text">${esc(u.fullName || 'User')}</div>
+                            <div class="text-[11px] text-cs-muted">${esc(u.email)}</div>
+                        </td>
+                        <td class="p-4 text-cs-muted">
+                            ${esc(u.branch || 'N/A')} ${u.cgpa ? '· CGPA ' + esc(u.cgpa) : ''} ${u.collegeUid ? '· UID ' + esc(u.collegeUid) : ''}
+                        </td>
+                        <td class="p-4">${statusBadge(u.accountStatus)}</td>
+                        <td class="p-4">
+                            <select onchange="changeUserRole(${u.id}, this.value)" ${isProtected ? 'disabled' : ''} class="py-1.5 px-2.5 rounded-lg text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint cursor-pointer">
+                                <option value="ROLE_STUDENT" ${primaryRole === 'ROLE_STUDENT' ? 'selected' : ''}>Student</option>
+                                <option value="ROLE_TPO" ${primaryRole === 'ROLE_TPO' ? 'selected' : ''}>TPO</option>
+                                <option value="ROLE_ADMIN" ${primaryRole === 'ROLE_ADMIN' ? 'selected' : ''}>Super Admin</option>
+                            </select>
+                        </td>
+                        <td class="p-4 pr-6 text-right">
+                            ${isProtected
+                                ? '<span class="text-[10px] text-cs-faint italic">Protected</span>'
+                                : `<button onclick="deleteUser(${u.id}, '${esc(u.email)}')" class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white font-bold transition-colors">Delete</button>`}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function changeUserRole(id, role) {
+            const res = await fetch(`/api/admin/users/${id}/role`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ role })
+            });
+            if (res.ok) {
+                showToast('User role updated');
+                await refreshAll();
+            } else {
+                showToast('Failed to update role', 'error');
+            }
+        }
+
+        async function deleteUser(id, email) {
+            if (!confirm(`Permanently delete user ${email}?`)) return;
+            const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+            if (res.ok) {
+                try {
+                    const students = JSON.parse(localStorage.getItem('cc_students') || '[]').filter(s => s.email !== email);
+                    localStorage.setItem('cc_students', JSON.stringify(students));
+                } catch (e) {}
+                showToast('User deleted');
+                await refreshAll();
+            } else {
+                const err = await res.json().catch(() => ({}));
+                showToast(err.error || 'Could not delete user', 'error');
+            }
+        }
+
+        async function loadPlatformData() {
+            try {
+                const [drivesRes, rolesRes] = await Promise.all([
+                    fetch('/api/drives'),
+                    fetch('/api/skills/roles')
+                ]);
+                allDrives = drivesRes.ok ? await drivesRes.json() : [];
+                allJobRoles = rolesRes.ok ? await rolesRes.json() : [];
+                renderPlatformData();
+            } catch (e) {
+                console.warn('Platform data load error:', e);
+            }
+        }
+
+        function renderPlatformData() {
+            document.getElementById('jobRolesCount').textContent = `${allJobRoles.length} Role${allJobRoles.length === 1 ? '' : 's'}`;
+            const rolesEl = document.getElementById('jobRolesList');
+            rolesEl.innerHTML = allJobRoles.length
+                ? allJobRoles.map(r => `
+                    <div class="p-3.5 rounded-xl bg-cs-surface border border-cs-border">
+                        <div class="font-bold text-sm text-cs-text mb-1.5">${esc(r.roleTitle)}</div>
+                        <div class="flex flex-wrap gap-1.5">
+                            ${(r.skills || []).map(s => `<span class="text-[10px] px-2 py-0.5 rounded bg-cs-card border border-cs-border text-cs-muted">${esc(s.skillName)}</span>`).join('')}
+                        </div>
+                    </div>
+                `).join('')
+                : '<p class="text-xs text-cs-muted">No job role mappings found.</p>';
+
+            const drivesEl = document.getElementById('adminDrivesList');
+            drivesEl.innerHTML = allDrives.length
+                ? allDrives.map(d => `
+                    <div class="p-3.5 rounded-xl bg-cs-surface border border-cs-border flex items-center justify-between gap-3">
+                        <div>
+                            <div class="font-bold text-sm text-cs-text">${esc(d.companyName)}</div>
+                            <div class="text-[11px] text-cs-muted">${esc(d.jobProfile)} · ${esc(d.packageLpa || 'TBA')}</div>
+                        </div>
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-cs-mint/15 text-cs-mint">${esc(d.driveStatus || 'OPEN')}</span>
+                    </div>
+                `).join('')
+                : '<p class="text-xs text-cs-muted">No campus drives posted yet.</p>';
+        }
+
+        async function refreshAll() {
+            await Promise.all([loadAdminStats(), loadTpoRequests(), loadUsers(), loadPlatformData()]);
+        }
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const details = JSON.parse(localStorage.getItem('cc_display_details') || '{}');
+            const role = localStorage.getItem('cc_current_role') || 'Super Admin';
+            const displayName = details['Name'] || role;
+
+            document.getElementById('displayName').textContent = displayName.split(' ')[0];
+            document.getElementById('welcomeName').textContent = displayName.split(' ')[0];
+            document.getElementById('displayRole').textContent = details['Email'] || role;
+            document.getElementById('displayInitial').textContent = displayName.charAt(0).toUpperCase();
+
+            const doLogout = () => {
+                localStorage.removeItem('cc_session');
+                localStorage.removeItem('cc_current_role');
+                localStorage.removeItem('cc_display_details');
+                window.location.href = 'test.html';
+            };
+            document.getElementById('logoutBtn').addEventListener('click', doLogout);
+            document.getElementById('logoutBtnMobile').addEventListener('click', doLogout);
+
+            document.querySelectorAll('.nav-tab, .nav-tab-mobile').forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            document.getElementById('tpoStatusFilter').addEventListener('change', renderTpoRequests);
+            document.getElementById('userSearchInput').addEventListener('input', renderUsers);
+            document.getElementById('userRoleFilter').addEventListener('change', renderUsers);
+
+            document.getElementById('jobRoleForm').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const title = document.getElementById('newRoleTitle').value.trim();
+                const rawSkills = document.getElementById('newRoleSkills').value.split(',').map(s => s.trim()).filter(Boolean);
+                if (!title || !rawSkills.length) return;
+
+                const skills = rawSkills.map(name => ({ skillName: name, category: 'Technical' }));
+                const res = await fetch('/api/admin/skills/roles', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ roleTitle: title, skills })
+                });
+                if (res.ok) {
+                    document.getElementById('jobRoleForm').reset();
+                    showToast('Role skill mapping added');
+                    await loadPlatformData();
+                } else {
+                    showToast('Could not add role mapping', 'error');
+                }
+            });
+
+            await refreshAll();
+        });
+    </script>
+</body>
+</html>

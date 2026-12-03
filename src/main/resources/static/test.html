@@ -265,7 +265,9 @@
         localStorage.setItem('cc_session', 'active');
         localStorage.setItem('cc_display_details', JSON.stringify(details));
         localStorage.setItem('cc_current_role', role);
-        if (role === 'TPO') {
+        if (role === 'Super Admin') {
+            window.location.href = 'admin-dashboard.html';
+        } else if (role === 'TPO') {
             window.location.href = 'tpo-dashboard.html';
         } else {
             window.location.href = 'dashboard.html';
@@ -293,6 +295,22 @@
             let tpos = getTpos();
             let tpoMatch = tpos.find(t => t.email === googleEmail);
             if (tpoMatch) {
+                try {
+                    const uRes = await fetch('/api/users');
+                    if (uRes.ok) {
+                        const dbUsers = await uRes.json();
+                        const dbTpo = dbUsers.find(u => u.email && u.email.toLowerCase() === googleEmail);
+                        if (dbTpo && dbTpo.accountStatus) {
+                            tpoMatch.status = dbTpo.accountStatus.toLowerCase();
+                            localStorage.setItem('cc_tpos', JSON.stringify(tpos));
+                        }
+                    }
+                } catch (e) {}
+
+                if (tpoMatch.status === 'rejected') {
+                    showCustomAlert("Access Declined", "Your TPO account request was declined by Admin.", "error");
+                    return;
+                }
                 if (tpoMatch.status === 'pending') {
                     showCustomAlert("Pending Approval", "Your TPO account has not been approved yet.", "error");
                     return;
@@ -565,6 +583,23 @@
                 let tpoMatch = tpos.find(t => t.email === loginEmail);
                 if (tpoMatch) {
                     if (tpoMatch.password !== loginPass) { showCustomAlert("Access Denied", "Incorrect TPO Password!", "error"); return; }
+                    try {
+                        const res = await fetch('/api/users/login', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ email: loginEmail, password: loginPass })
+                        });
+                        if (res.ok) {
+                            tpoMatch.status = 'approved';
+                            localStorage.setItem('cc_tpos', JSON.stringify(tpos));
+                        } else if (res.status === 403) {
+                            const errData = await res.json().catch(() => ({}));
+                            showCustomAlert("Access Blocked", errData.error || "Your TPO account is awaiting approval.", "error");
+                            return;
+                        }
+                    } catch (e) {}
+
+                    if (tpoMatch.status === 'rejected') { showCustomAlert("Access Declined", "Your TPO account request was declined.", "error"); return; }
                     if (tpoMatch.status === 'pending') { showCustomAlert("Pending Approval", "Your TPO account has not been approved yet.", "error"); return; }
                     await sendLoginOtpAndOpen(tpoMatch, "TPO", { "Name": tpoMatch.name, "Email": tpoMatch.email, "College UID": tpoMatch.uid });
                     return;

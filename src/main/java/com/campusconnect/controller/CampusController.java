@@ -505,6 +505,116 @@ public class CampusController {
         return ResponseEntity.ok(Map.of("message", "Notice deleted"));
     }
 
+    // ---------- Super Admin Portal Endpoints ----------
+    @GetMapping("/admin/stats")
+    public Map<String, Object> getAdminStats() {
+        List<User> allUsers = users.findAll();
+        long totalStudents = allUsers.stream()
+            .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_STUDENT".equals(r.getName())))
+            .count();
+        List<User> allTpos = allUsers.stream()
+            .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_TPO".equals(r.getName())))
+            .toList();
+        long pendingTpos = allTpos.stream().filter(u -> "PENDING".equalsIgnoreCase(u.getAccountStatus())).count();
+        long approvedTpos = allTpos.stream().filter(u -> "APPROVED".equalsIgnoreCase(u.getAccountStatus())).count();
+        long totalAdmins = allUsers.stream()
+            .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_ADMIN".equals(r.getName())))
+            .count();
+
+        List<OnCampusDrive> allDrives = drives.findAll();
+        long openDrives = allDrives.stream()
+            .filter(d -> d.getDriveStatus() == null || "OPEN".equalsIgnoreCase(d.getDriveStatus()))
+            .count();
+        long selectedCount = applications.findAll().stream()
+            .filter(a -> "Selected".equalsIgnoreCase(a.getStatus()))
+            .count();
+
+        Map<String, Object> stats = new LinkedHashMap<>();
+        stats.put("totalUsers", allUsers.size());
+        stats.put("totalStudents", totalStudents);
+        stats.put("pendingTpos", pendingTpos);
+        stats.put("approvedTpos", approvedTpos);
+        stats.put("totalAdmins", totalAdmins);
+        stats.put("totalDrives", allDrives.size());
+        stats.put("openDrives", openDrives);
+        stats.put("totalApplications", applications.count());
+        stats.put("selectedCount", selectedCount);
+        stats.put("totalNotices", notices.count());
+        return stats;
+    }
+
+    @GetMapping("/admin/tpo-requests")
+    public List<Map<String, Object>> getTpoRequests() {
+        return users.findAll().stream()
+            .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_TPO".equals(r.getName())))
+            .sorted(Comparator.comparingInt(u -> "PENDING".equalsIgnoreCase(u.getAccountStatus()) ? 0 : 1))
+            .map(u -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", u.getId());
+                m.put("name", u.getFullName() != null ? u.getFullName() : "TPO Officer");
+                m.put("email", u.getEmail());
+                m.put("collegeUid", u.getCollegeUid() != null ? u.getCollegeUid() : "");
+                m.put("accountStatus", u.getAccountStatus());
+                m.put("emailVerified", u.isEmailVerified());
+                return m;
+            })
+            .toList();
+    }
+
+    @PatchMapping("/admin/tpo-requests/{id}/status")
+    public ResponseEntity<?> updateTpoRequestStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+        Optional<User> opt = users.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+
+        String status = payload.get("status");
+        if (status == null || !List.of("APPROVED", "REJECTED", "PENDING").contains(status.toUpperCase().trim())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Status must be APPROVED, REJECTED, or PENDING"));
+        }
+
+        User u = opt.get();
+        u.setAccountStatus(status.toUpperCase().trim());
+        users.save(u);
+        return ResponseEntity.ok(Map.of(
+            "message", "TPO account status updated to " + u.getAccountStatus(),
+            "id", u.getId(),
+            "email", u.getEmail(),
+            "accountStatus", u.getAccountStatus()
+        ));
+    }
+
+    @PatchMapping("/admin/users/{id}/role")
+    public ResponseEntity<?> updateUserRole(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+        Optional<User> opt = users.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+
+        String roleName = payload.get("role");
+        if (roleName == null || !List.of("ROLE_STUDENT", "ROLE_TPO", "ROLE_ADMIN").contains(roleName.trim())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Role must be ROLE_STUDENT, ROLE_TPO, or ROLE_ADMIN"));
+        }
+
+        Role role = roleRepo.findByName(roleName.trim()).orElseGet(() -> roleRepo.save(new Role(roleName.trim())));
+        User u = opt.get();
+        u.setRoles(new HashSet<>(Set.of(role)));
+        users.save(u);
+        return ResponseEntity.ok(Map.of("message", "User role updated", "id", u.getId(), "role", role.getName()));
+    }
+
+    @Transactional
+    @DeleteMapping("/admin/users/{id}")
+    public ResponseEntity<?> adminDeleteUser(@PathVariable Long id) {
+        Optional<User> opt = users.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+
+        User u = opt.get();
+        if ("admin@campusconnect.com".equalsIgnoreCase(u.getEmail())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Cannot delete primary Super Admin account"));
+        }
+
+        applications.deleteAllByStudentEmailIgnoreCase(u.getEmail());
+        users.delete(u);
+        return ResponseEntity.ok(Map.of("message", "User deleted", "email", u.getEmail()));
+    }
+
     // ---------- Skills & Roles Endpoints ----------
     @GetMapping("/skills/roles")
     public List<JobRole> getRoles() {
