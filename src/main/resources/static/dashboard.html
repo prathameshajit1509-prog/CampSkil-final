@@ -6,7 +6,7 @@
     <title>Dashboard | CampSkil</title>
     <script>
         if (localStorage.getItem('cc_session') !== 'active') {
-            window.location.replace('test.html');
+            window.location.replace('login.html');
         } else if (localStorage.getItem('cc_current_role') === 'TPO') {
             window.location.replace('tpo-dashboard.html');
         } else if (localStorage.getItem('cc_current_role') === 'Super Admin' || localStorage.getItem('cc_current_role') === 'Admin') {
@@ -265,7 +265,7 @@
 
                     <div class="custom-card p-6 flex items-center justify-between hover:border-cs-mint/50 transition-colors duration-300">
                         <div class="flex flex-col justify-center">
-                            <h3 class="text-4xl font-bold text-cs-text leading-none">1</h3>
+                            <h3 class="text-4xl font-bold text-cs-text leading-none">—</h3>
                             <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Pending Tests</p>
                         </div>
                         <div class="w-12 h-12 rounded-xl bg-cs-mint/10 text-cs-mint flex items-center justify-center text-xl shadow-inner shrink-0"><i class="fa-regular fa-clock"></i></div>
@@ -274,12 +274,12 @@
                     <div class="custom-card p-6 flex flex-col justify-center bg-gradient-to-b from-cs-card to-cs-surface border-cs-mint/30 shadow-[0_0_20px_rgba(72, 176, 202,0.05)]">
                         <div class="flex justify-between items-center mb-3">
                             <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider">Profile Match</p>
-                            <span class="text-[10px] font-bold bg-cs-mint/20 text-cs-mint py-1 px-2 rounded-md">+5%</span>
+                            <span class="text-[10px] font-bold bg-cs-mint/10 text-cs-muted py-1 px-2 rounded-md">—</span>
                         </div>
                         <div class="flex items-center gap-4">
-                            <h3 class="text-3xl font-bold text-cs-text leading-none">85%</h3>
+                            <h3 class="text-3xl font-bold text-cs-text leading-none">—</h3>
                             <div class="flex-1 bg-cs-bg rounded-full h-2.5 overflow-hidden border border-cs-border">
-                                <div class="bg-cs-mint h-2.5 rounded-full" style="width: 85%"></div>
+                                <div class="bg-cs-mint h-2.5 rounded-full" style="width: 0%"></div>
                             </div>
                         </div>
                     </div>
@@ -376,13 +376,15 @@
         document.addEventListener("DOMContentLoaded", () => {
             // Check Session
             if (localStorage.getItem('cc_session') !== 'active') {
-                window.location.href = 'test.html';
+                window.location.href = 'login.html';
                 return;
             }
 
             // Load User Details
             let role = localStorage.getItem('cc_current_role') || "Student";
             let details = JSON.parse(localStorage.getItem('cc_display_details')) || {};
+            const activeEmail = (details["Email"] || "").toLowerCase().trim();
+            const userKey = (base) => activeEmail ? `${base}_${activeEmail}` : base;
             
             let displayName = details["Name"] ? details["Name"].split(" ")[0] : role;
             let displaySub = details["Dept"] ? `B.Tech ${details["Dept"]}` : role;
@@ -397,7 +399,8 @@
                 localStorage.removeItem('cc_session');
                 localStorage.removeItem('cc_current_role');
                 localStorage.removeItem('cc_display_details');
-                window.location.href = 'test.html';
+                localStorage.removeItem('cc_applications');
+                window.location.href = 'login.html';
             });
 
             // --- NOTIFICATION BELL POPUP TOGGLE ---
@@ -426,11 +429,11 @@
             }
 
 
-            // --- ONBOARDING & OFF-CAMPUS LOGIC ---
+            // --- ONBOARDING & OFF-CAMPUS LOGIC (SCOPED PER USER) ---
             const modal = document.getElementById('onboardingModal');
             const box = document.getElementById('onboardingBox');
             
-            if (!localStorage.getItem('cc_onboarding_done')) {
+            if (!localStorage.getItem(userKey('cc_onboarding_done'))) {
                 modal.classList.remove('hidden');
                 setTimeout(() => {
                     modal.classList.remove('opacity-0');
@@ -442,12 +445,12 @@
 
             document.getElementById('onboardingForm').addEventListener('submit', (e) => {
                 e.preventDefault();
-                const role = document.getElementById('userTargetRole').value;
+                const targetRole = document.getElementById('userTargetRole').value;
                 const skills = document.getElementById('userCoreSkills').value;
                 
-                localStorage.setItem('cc_target_role', role);
-                localStorage.setItem('cc_target_skills', skills);
-                localStorage.setItem('cc_onboarding_done', 'true');
+                localStorage.setItem(userKey('cc_target_role'), targetRole);
+                localStorage.setItem(userKey('cc_target_skills'), skills);
+                localStorage.setItem(userKey('cc_onboarding_done'), 'true');
                 
                 modal.classList.add('opacity-0');
                 box.classList.add('scale-95');
@@ -491,11 +494,11 @@
                             statusText: a.status || 'Under Review',
                             status: (a.status === 'Selected' || (a.status || '').includes('Shortlisted')) ? 'accepted' : (a.status === 'Rejected' ? 'rejected' : 'review')
                         }));
-                        localStorage.setItem('cc_applications', JSON.stringify(apps));
+                        localStorage.setItem(userKey('cc_applications'), JSON.stringify(apps));
                     }
                 } catch (err) {
                     console.warn('Backend dashboard sync unavailable, checking local cache:', err);
-                    const appsStr = localStorage.getItem('cc_applications');
+                    const appsStr = localStorage.getItem(userKey('cc_applications'));
                     if (appsStr) apps = JSON.parse(appsStr);
                 }
 
@@ -562,7 +565,7 @@
             }
 
             function generateOffCampusLinks() {
-                const targetRole = localStorage.getItem('cc_target_role');
+                const targetRole = localStorage.getItem(userKey('cc_target_role'));
                 if (!targetRole) return;
                 
                 const encodedRole = encodeURIComponent(targetRole);

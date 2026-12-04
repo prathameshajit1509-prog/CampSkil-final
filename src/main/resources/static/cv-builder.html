@@ -4,6 +4,15 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ATS CV Builder | CampSkil</title>
+    <script>
+        if (localStorage.getItem('cc_session') !== 'active') {
+            window.location.replace('login.html');
+        } else if (localStorage.getItem('cc_current_role') === 'TPO') {
+            window.location.replace('tpo-dashboard.html');
+        } else if (localStorage.getItem('cc_current_role') === 'Super Admin' || localStorage.getItem('cc_current_role') === 'Admin') {
+            window.location.replace('admin-dashboard.html');
+        }
+    </script>
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -375,21 +384,16 @@
         });
 
 
-        // --- SMART CAREER FILTER ENGINE ---
+        // --- SMART CAREER FILTER ENGINE (NON-BLOCKING) ---
         const smartWarning = document.getElementById('smartWarning');
         const downloadBtn = document.getElementById('downloadPdfBtn');
-        const careerKeywords = ['develop', 'manage', 'lead', 'team', 'project', 'system', 'design', 'engineer', 'analyze', 'data', 'software', 'student', 'university', 'college', 'skill', 'create', 'build', 'work', 'experience', 'learn', 'support', 'organize', 'business', 'process', 'market', 'research', 'code', 'plan', 'operations', 'budget', 'execute', 'strategy'];
 
         function validateProfessionalText(text) {
-            if (!text || text.trim() === '') return true; 
+            if (!text || text.trim() === '') return true;
             const lowerText = text.toLowerCase();
             const words = lowerText.split(/\s+/);
-            if (words.some(word => word.length > 20)) return false;
-            if (/(.)\1{4,}/.test(lowerText)) return false;
-            if (words.length > 6) {
-                const hasCareerWord = careerKeywords.some(keyword => lowerText.includes(keyword));
-                if (!hasCareerWord) return false; 
-            }
+            if (words.some(word => word.length > 35)) return false;
+            if (/(.)\1{5,}/.test(lowerText)) return false;
             return true;
         }
 
@@ -407,27 +411,27 @@
                     if (!isValid) {
                         field.classList.add('border-red-500', 'focus:border-red-500', 'bg-red-500/5');
                         smartWarning.classList.remove('hidden');
-                        downloadBtn.disabled = true;
-                        downloadBtn.classList.add('opacity-50', 'cursor-not-allowed');
                     } else {
                         field.classList.remove('border-red-500', 'focus:border-red-500', 'bg-red-500/5');
                         const anyInvalid = textFieldsToCheck.some(fId => !validateProfessionalText(document.getElementById(fId).value));
                         if (!anyInvalid) {
                             smartWarning.classList.add('hidden');
-                            downloadBtn.disabled = false;
-                            downloadBtn.classList.remove('opacity-50', 'cursor-not-allowed');
                         }
                     }
                 });
             }
         });
 
-        // Auto-Bulleting Engine for Experience
+        // Auto-Bulleting Engine for Experience (XSS-safe)
         const inExp1Bullets = document.getElementById('inExp1Bullets');
         const outExp1Bullets = document.getElementById('outExp1Bullets');
-        
-        inExp1Bullets.addEventListener('input', function(e) {
-            const lines = e.target.value.split('\n').filter(line => line.trim() !== '');
+
+        function escapeHtml(s) {
+            return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        function renderBullets(rawText) {
+            const lines = (rawText || '').split('\n').filter(line => line.trim() !== '');
             if (lines.length === 0) {
                 outExp1Bullets.innerHTML = `
                     <li>Streamlined weekly reporting system, raising efficiency 20% with no loss in data accuracy.</li>
@@ -437,10 +441,62 @@
             } else {
                 outExp1Bullets.innerHTML = lines.map(line => {
                     const cleanLine = line.replace(/^-\s*/, '').trim();
-                    return `<li>${cleanLine}</li>`;
+                    return `<li>${escapeHtml(cleanLine)}</li>`;
                 }).join('');
             }
+        }
+
+        inExp1Bullets.addEventListener('input', function(e) {
+            renderBullets(e.target.value);
         });
+
+        // Per-user CV Draft Persistence & Profile Prefill
+        (function initCvPersistence() {
+            const det = JSON.parse(localStorage.getItem('cc_display_details') || '{}');
+            const email = (det["Email"] || '').toLowerCase().trim();
+            if (!email) return;
+            const storageKey = `cc_cv_${email}`;
+            const allFieldIds = [...Object.keys(syncMap), 'inExp1Start', 'inExp1End', 'inExp1Present', 'inExp1Bullets'];
+
+            try {
+                const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+                if (saved) {
+                    allFieldIds.forEach(id => {
+                        const el = document.getElementById(id);
+                        if (!el || saved[id] === undefined) return;
+                        if (el.type === 'checkbox') el.checked = Boolean(saved[id]);
+                        else el.value = saved[id];
+                        el.dispatchEvent(new Event('input'));
+                        if (el.type === 'checkbox') el.dispatchEvent(new Event('change'));
+                    });
+                } else {
+                    const students = JSON.parse(localStorage.getItem('cc_students') || '[]');
+                    const me = students.find(s => s.email === email);
+                    if (det["Name"]) { document.getElementById('inName').value = det["Name"]; document.getElementById('inName').dispatchEvent(new Event('input')); }
+                    if (det["Email"]) { document.getElementById('inEmail').value = det["Email"]; document.getElementById('inEmail').dispatchEvent(new Event('input')); }
+                    if (me && me.phone) { document.getElementById('inPhone').value = me.phone; document.getElementById('inPhone').dispatchEvent(new Event('input')); }
+                    const skills = localStorage.getItem(`cc_target_skills_${email}`);
+                    if (skills) { document.getElementById('inSkills').value = skills; document.getElementById('inSkills').dispatchEvent(new Event('input')); }
+                }
+            } catch (e) {}
+
+            function saveDraft() {
+                const data = {};
+                allFieldIds.forEach(id => {
+                    const el = document.getElementById(id);
+                    if (!el) return;
+                    data[id] = el.type === 'checkbox' ? el.checked : el.value;
+                });
+                localStorage.setItem(storageKey, JSON.stringify(data));
+            }
+            allFieldIds.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.addEventListener('input', saveDraft);
+                    el.addEventListener('change', saveDraft);
+                }
+            });
+        })();
 
        // PDF Generation via html2pdf
         document.getElementById('downloadPdfBtn').addEventListener('click', function() {

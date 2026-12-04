@@ -6,7 +6,7 @@
     <title>On-Campus | CampSkil</title>
     <script>
         if (localStorage.getItem('cc_session') !== 'active') {
-            window.location.replace('test.html');
+            window.location.replace('login.html');
         } else if (localStorage.getItem('cc_current_role') === 'TPO') {
             window.location.replace('tpo-dashboard.html');
         } else if (localStorage.getItem('cc_current_role') === 'Super Admin' || localStorage.getItem('cc_current_role') === 'Admin') {
@@ -210,6 +210,8 @@
         }
 
         function syncLocalApplications() {
+            const emailKey = (studentContext.email || '').toLowerCase().trim();
+            if (!emailKey) return;
             const synced = studentApps.map(a => ({
                 id: a.id,
                 driveId: a.driveId,
@@ -219,7 +221,7 @@
                 statusText: a.status || 'Under Review',
                 status: mapAppFilterStatus(a.status)
             }));
-            localStorage.setItem('cc_applications', JSON.stringify(synced));
+            localStorage.setItem(`cc_applications_${emailKey}`, JSON.stringify(synced));
         }
 
         function filterDrives() {
@@ -383,7 +385,7 @@
 
         document.addEventListener("DOMContentLoaded", () => {
             if (localStorage.getItem('cc_session') !== 'active') {
-                window.location.href = 'test.html'; return;
+                window.location.href = 'login.html'; return;
             }
 
             let role = localStorage.getItem('cc_current_role') || "Student";
@@ -405,8 +407,8 @@
             if (document.getElementById('displayInitial')) document.getElementById('displayInitial').textContent = initChar;
 
             document.getElementById('logoutBtn').addEventListener('click', () => {
-                localStorage.removeItem('cc_session'); localStorage.removeItem('cc_current_role'); localStorage.removeItem('cc_display_details');
-                window.location.href = 'test.html';
+                localStorage.removeItem('cc_session'); localStorage.removeItem('cc_current_role'); localStorage.removeItem('cc_display_details'); localStorage.removeItem('cc_applications');
+                window.location.href = 'login.html';
             });
 
             const searchInput = document.getElementById('searchInput');
@@ -448,7 +450,8 @@
 
             // --- FOOLPROOF OFF-CAMPUS LINKS ENGINE ---
             function generateOffCampusLinks() {
-                const targetRole = localStorage.getItem('cc_target_role') || 'Software Engineer';
+                const emailKey = (studentContext.email || '').toLowerCase().trim();
+                const targetRole = (emailKey && localStorage.getItem(`cc_target_role_${emailKey}`)) || 'Software Engineer';
                 const encodedRole = encodeURIComponent(targetRole);
                 const dashRole = targetRole.toLowerCase().replace(/\s+/g, '-');
 

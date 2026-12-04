@@ -8,16 +8,19 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.*;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 @RestController
 @RequestMapping("/api")
 @CrossOrigin(origins = "*")
-public class CampusController {
+public class CampSkilController {
     private static final String OWNER_SUPER_ADMIN_EMAIL = "prathameshajit1509@gmail.com";
+    private final Set<String> activeOwnerTokens = ConcurrentHashMap.newKeySet();
 
     private final DriveRepository drives;
     private final JobRoleRepository roles;
@@ -27,10 +30,12 @@ public class CampusController {
     private final OtpService otpService;
     private final DriveApplicationRepository applications;
     private final TpoNoticeRepository notices;
+    private final StudentDocumentRepository documents;
 
-    public CampusController(DriveRepository d, JobRoleRepository r, PdfGeneratorService p,
-                            UserRepository u, RoleRepository roleRepo, OtpService otpService,
-                            DriveApplicationRepository applications, TpoNoticeRepository notices) {
+    public CampSkilController(DriveRepository d, JobRoleRepository r, PdfGeneratorService p,
+                              UserRepository u, RoleRepository roleRepo, OtpService otpService,
+                              DriveApplicationRepository applications, TpoNoticeRepository notices,
+                              StudentDocumentRepository documents) {
         this.drives = d;
         this.roles = r;
         this.pdf = p;
@@ -39,6 +44,7 @@ public class CampusController {
         this.otpService = otpService;
         this.applications = applications;
         this.notices = notices;
+        this.documents = documents;
     }
 
     @GetMapping("/health")
@@ -48,7 +54,6 @@ public class CampusController {
 
     // ---------- OTP Endpoints ----------
 
-    /** Send a 6-digit OTP to the given email address. */
     @PostMapping("/auth/otp/send")
     public ResponseEntity<?> sendOtp(@RequestBody Map<String, String> payload) {
         String email = payload.get("email");
@@ -64,7 +69,6 @@ public class CampusController {
         }
     }
 
-    /** Verify the OTP and mark the user's email as verified. */
     @PostMapping("/auth/otp/verify")
     public ResponseEntity<?> verifyOtp(@RequestBody Map<String, String> payload) {
         String email = payload.get("email");
@@ -81,7 +85,54 @@ public class CampusController {
             u.setEmailVerified(true);
             users.save(u);
         });
-        return ResponseEntity.ok(Map.of("message", "Email verified successfully"));
+        String cleanEmail = email.toLowerCase().trim();
+        Map<String, Object> resp = new LinkedHashMap<>();
+        resp.put("message", "Email verified successfully");
+        if (OWNER_SUPER_ADMIN_EMAIL.equalsIgnoreCase(cleanEmail)) {
+            String ownerToken = UUID.randomUUID().toString();
+            activeOwnerTokens.add(ownerToken);
+            resp.put("ownerToken", ownerToken);
+        }
+        return ResponseEntity.ok(resp);
+    }
+
+    @GetMapping("/auth/owner-session")
+    public Map<String, Object> checkOwnerSession(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken) {
+        return Map.of("authorized", isOwnerViewer(actorEmail, ownerToken));
+    }
+
+    @PostMapping("/auth/logout")
+    public ResponseEntity<?> logoutOwnerSession(
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken) {
+        if (ownerToken != null && !ownerToken.isBlank()) {
+            activeOwnerTokens.remove(ownerToken.trim());
+        }
+        return ResponseEntity.ok(Map.of("message", "Logged out"));
+    }
+
+    @PostMapping("/auth/init-owner-password")
+    public ResponseEntity<?> initOwnerPassword(@RequestBody Map<String, String> payload) {
+        String email = asNullableString(payload.get("email"));
+        String password = asNullableString(payload.get("password"));
+        if (email == null || password == null || !OWNER_SUPER_ADMIN_EMAIL.equalsIgnoreCase(email)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Not authorized"));
+        }
+        Optional<User> opt = users.findByEmail(OWNER_SUPER_ADMIN_EMAIL);
+        if (opt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        User owner = opt.get();
+        if ("DEV_OWNER_MANAGED".equals(owner.getPassword())) {
+            owner.setPassword(password);
+            users.save(owner);
+            return ResponseEntity.ok(Map.of("message", "Owner developer password initialized"));
+        }
+        if (!password.equals(owner.getPassword())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Incorrect Developer Password!"));
+        }
+        return ResponseEntity.ok(Map.of("message", "Owner verified"));
     }
 
     private String asNullableString(Object val) {
@@ -94,15 +145,28 @@ public class CampusController {
         return u != null && OWNER_SUPER_ADMIN_EMAIL.equalsIgnoreCase(u.getEmail());
     }
 
+    private boolean isOwnerEmail(String email) {
+        return email != null && OWNER_SUPER_ADMIN_EMAIL.equalsIgnoreCase(email.trim());
+    }
+
+    private boolean isOwnerViewer(String actorEmail, String ownerToken) {
+        return isOwnerEmail(actorEmail)
+            && ownerToken != null
+            && !ownerToken.isBlank()
+            && activeOwnerTokens.contains(ownerToken.trim());
+    }
+
     private boolean hasPrivilegedAdminRole(User u) {
         return u != null && u.getRoles().stream()
             .anyMatch(r -> "ROLE_ADMIN".equals(r.getName()) || "ROLE_SUPER_ADMIN".equals(r.getName()));
     }
 
-    private boolean isSuperAdminActor(String actorEmail) {
+    private boolean isSuperAdminActor(String actorEmail, String ownerToken) {
         if (actorEmail == null || actorEmail.isBlank()) return false;
         String clean = actorEmail.toLowerCase().trim();
-        if (OWNER_SUPER_ADMIN_EMAIL.equalsIgnoreCase(clean)) return true;
+        if (OWNER_SUPER_ADMIN_EMAIL.equalsIgnoreCase(clean)) {
+            return isOwnerViewer(clean, ownerToken);
+        }
         return users.findByEmail(clean)
             .map(u -> u.getRoles().stream().anyMatch(r -> "ROLE_SUPER_ADMIN".equals(r.getName())))
             .orElse(false);
@@ -110,23 +174,29 @@ public class CampusController {
 
     // ---------- Users & TPO Auth Endpoints ----------
     @GetMapping("/users")
-    public List<Map<String, Object>> getUsers() {
-        return users.findAll().stream().map(u -> {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("id", u.getId());
-            m.put("email", u.getEmail());
-            m.put("fullName", u.getFullName() != null ? u.getFullName() : "");
-            m.put("phoneNumber", u.getPhoneNumber() != null ? u.getPhoneNumber() : "");
-            m.put("degree", u.getDegree() != null ? u.getDegree() : "");
-            m.put("branch", u.getBranch() != null ? u.getBranch() : "");
-            m.put("cgpa", u.getCgpa());
-            m.put("collegeUid", u.getCollegeUid() != null ? u.getCollegeUid() : "");
-            m.put("accountStatus", u.getAccountStatus());
-            m.put("emailVerified", u.isEmailVerified());
-            m.put("oauthDummy", "OAUTH_GOOGLE_USER".equals(u.getPassword()));
-            m.put("roles", u.getRoles().stream().map(Role::getName).toList());
-            return m;
-        }).toList();
+    public List<Map<String, Object>> getUsers(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken) {
+        boolean ownerViewer = isOwnerViewer(actorEmail, ownerToken);
+        return users.findAll().stream()
+            .filter(u -> ownerViewer || !isProtectedOwner(u))
+            .map(u -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", u.getId());
+                m.put("email", u.getEmail());
+                m.put("fullName", u.getFullName() != null ? u.getFullName() : "");
+                m.put("phoneNumber", u.getPhoneNumber() != null ? u.getPhoneNumber() : "");
+                m.put("degree", u.getDegree() != null ? u.getDegree() : "");
+                m.put("branch", u.getBranch() != null ? u.getBranch() : "");
+                m.put("cgpa", u.getCgpa());
+                m.put("collegeUid", u.getCollegeUid() != null ? u.getCollegeUid() : "");
+                m.put("accountStatus", u.getAccountStatus());
+                m.put("emailVerified", u.isEmailVerified());
+                m.put("oauthDummy", "OAUTH_GOOGLE_USER".equals(u.getPassword()));
+                m.put("ownerAccount", isProtectedOwner(u));
+                m.put("roles", u.getRoles().stream().map(Role::getName).toList());
+                return m;
+            }).toList();
     }
 
     @PostMapping("/users/register")
@@ -260,19 +330,32 @@ public class CampusController {
     }
 
     @PutMapping("/users/profile")
-    public ResponseEntity<?> updateProfile(@RequestBody Map<String, Object> payload) {
-        String email = (String) payload.get("email");
+    public ResponseEntity<?> updateProfile(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @RequestBody Map<String, Object> payload) {
+        String email = asNullableString(payload.get("email"));
         if (email == null) return ResponseEntity.badRequest().body(Map.of("error", "Email is required"));
-        Optional<User> opt = users.findByEmail(email.toLowerCase().trim());
+        if (isOwnerEmail(email) && !isOwnerViewer(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Not authorized"));
+        }
+        Optional<User> opt = users.findByEmail(email.toLowerCase());
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         User u = opt.get();
-        if (payload.containsKey("phone")) u.setPhoneNumber((String) payload.get("phone"));
-        if (payload.containsKey("dept")) u.setBranch((String) payload.get("dept"));
+        if (payload.containsKey("phone")) {
+            String phone = asNullableString(payload.get("phone"));
+            if (phone == null || !phone.matches("^[0-9+\\-\\s]{7,15}$")) {
+                return ResponseEntity.badRequest().body(Map.of("error", "Valid phone number is required"));
+            }
+            u.setPhoneNumber(phone);
+        }
+        if (payload.containsKey("dept")) u.setBranch(asNullableString(payload.get("dept")));
+        if (payload.containsKey("enrollment")) u.setCollegeUid(asNullableString(payload.get("enrollment")));
         if (payload.containsKey("cgpa")) {
             try { u.setCgpa(Double.parseDouble(payload.get("cgpa").toString())); } catch (Exception ignored) {}
         }
-        if (payload.containsKey("skills")) u.setTechnicalSkills((String) payload.get("skills"));
-        if (payload.containsKey("projects")) u.setProjectsDescription((String) payload.get("projects"));
+        if (payload.containsKey("skills")) u.setTechnicalSkills(asNullableString(payload.get("skills")));
+        if (payload.containsKey("projects")) u.setProjectsDescription(asNullableString(payload.get("projects")));
         users.save(u);
         return ResponseEntity.ok(Map.of("message", "Profile updated successfully"));
     }
@@ -294,7 +377,6 @@ public class CampusController {
                 .body(Map.of("error", "Primary Super Admin account cannot be removed."));
         }
 
-        // Check DB password BEFORE verifying OTP so a password typo does not consume a valid OTP
         Optional<User> opt = users.findByEmail(email);
         if (opt.isPresent()) {
             User u = opt.get();
@@ -309,29 +391,146 @@ public class CampusController {
         }
 
         applications.deleteAllByStudentEmailIgnoreCase(email);
+        documents.deleteAllByStudentEmailIgnoreCase(email);
         if (opt.isPresent()) {
             users.delete(opt.get());
-            System.out.println("[ACCOUNT] 🗑️ User account deleted from database: " + email);
+            System.out.println("[ACCOUNT] User account deleted from database: " + email);
         } else {
-            System.out.println("[ACCOUNT] 🗑️ Account verified via OTP and purged: " + email);
+            System.out.println("[ACCOUNT] Account verified via OTP and purged: " + email);
         }
 
         return ResponseEntity.ok(Map.of("message", "Account successfully deleted"));
     }
 
+    // ---------- Student Credentials & Documents Endpoints ----------
+    @PostMapping("/credentials/upload")
+    public ResponseEntity<?> uploadDocument(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("studentEmail") String studentEmail,
+            @RequestParam("docType") String docType,
+            @RequestParam(value = "skillName", required = false) String skillName) {
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Please select a PDF file to upload"));
+        }
+        String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "document.pdf";
+        if (!originalName.toLowerCase().endsWith(".pdf")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Only PDF files are allowed"));
+        }
+        String cleanEmail = studentEmail.toLowerCase().trim();
+        if (isOwnerEmail(cleanEmail) && !isOwnerViewer(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Not authorized"));
+        }
+        String cleanType = docType.toUpperCase().trim();
+        if (!List.of("AADHAAR", "RESULT", "SKILL_CERT").contains(cleanType)) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid document type"));
+        }
+
+        try {
+            StudentDocument doc;
+            if ("AADHAAR".equals(cleanType) || "RESULT".equals(cleanType)) {
+                doc = documents.findFirstByStudentEmailIgnoreCaseAndDocType(cleanEmail, cleanType)
+                    .orElseGet(StudentDocument::new);
+            } else {
+                doc = new StudentDocument();
+            }
+
+            doc.setStudentEmail(cleanEmail);
+            doc.setDocType(cleanType);
+            doc.setSkillName(asNullableString(skillName));
+            doc.setFileName(originalName);
+            doc.setContentType(file.getContentType() != null ? file.getContentType() : "application/pdf");
+            doc.setFileSize(file.getSize());
+            doc.setData(file.getBytes());
+            doc.setUploadedAt(LocalDateTime.now());
+
+            StudentDocument saved = documents.save(doc);
+            Map<String, Object> meta = new LinkedHashMap<>();
+            meta.put("id", saved.getId());
+            meta.put("docType", saved.getDocType());
+            meta.put("skillName", saved.getSkillName() != null ? saved.getSkillName() : "");
+            meta.put("fileName", saved.getFileName());
+            meta.put("fileSize", saved.getFileSize());
+            meta.put("uploadedAt", saved.getUploadedAt());
+            return ResponseEntity.status(201).body(meta);
+        } catch (IOException e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(Map.of("error", "Failed to read uploaded file"));
+        }
+    }
+
+    @GetMapping("/credentials/docs")
+    public List<Map<String, Object>> listDocuments(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @RequestParam("studentEmail") String studentEmail) {
+        String cleanEmail = studentEmail.trim();
+        if (isOwnerEmail(cleanEmail) && !isOwnerViewer(actorEmail, ownerToken)) {
+            return List.of();
+        }
+        return documents.findByStudentEmailIgnoreCase(cleanEmail).stream().map(d -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", d.getId());
+            m.put("docType", d.getDocType());
+            m.put("skillName", d.getSkillName() != null ? d.getSkillName() : "");
+            m.put("fileName", d.getFileName());
+            m.put("fileSize", d.getFileSize());
+            m.put("uploadedAt", d.getUploadedAt());
+            return m;
+        }).toList();
+    }
+
+    @GetMapping("/credentials/docs/{id}/download")
+    public ResponseEntity<byte[]> downloadDocument(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @PathVariable Long id) {
+        Optional<StudentDocument> opt = documents.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        StudentDocument d = opt.get();
+        if (isOwnerEmail(d.getStudentEmail()) && !isOwnerViewer(actorEmail, ownerToken)) {
+            return ResponseEntity.notFound().build();
+        }
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_PDF);
+        headers.setContentDisposition(ContentDisposition.inline().filename(d.getFileName()).build());
+        return new ResponseEntity<>(d.getData(), headers, HttpStatus.OK);
+    }
+
+    @DeleteMapping("/credentials/docs/{id}")
+    public ResponseEntity<?> deleteDocument(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @PathVariable Long id) {
+        Optional<StudentDocument> opt = documents.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        if (isOwnerEmail(opt.get().getStudentEmail()) && !isOwnerViewer(actorEmail, ownerToken)) {
+            return ResponseEntity.notFound().build();
+        }
+        documents.deleteById(id);
+        return ResponseEntity.ok(Map.of("message", "Document removed"));
+    }
+
     // ---------- TPO Dashboard Stats & Students Endpoints ----------
     @GetMapping("/tpo/stats")
-    public Map<String, Object> getTpoStats() {
+    public Map<String, Object> getTpoStats(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken) {
+        boolean ownerViewer = isOwnerViewer(actorEmail, ownerToken);
         List<OnCampusDrive> allDrives = drives.findAll();
         long activeDrives = allDrives.stream()
             .filter(d -> d.getDriveStatus() == null || "OPEN".equalsIgnoreCase(d.getDriveStatus()))
             .count();
 
         long totalStudents = users.findAll().stream()
+            .filter(u -> ownerViewer || !isProtectedOwner(u))
             .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_STUDENT".equals(r.getName())))
             .count();
 
-        List<DriveApplication> allApps = applications.findAll();
+        List<DriveApplication> allApps = applications.findAll().stream()
+            .filter(a -> ownerViewer || !isOwnerEmail(a.getStudentEmail()))
+            .toList();
         long shortlistedCount = allApps.stream()
             .filter(a -> a.getStatus() != null && (a.getStatus().toLowerCase().contains("shortlist") || "Selected".equalsIgnoreCase(a.getStatus())))
             .count();
@@ -352,9 +551,13 @@ public class CampusController {
 
     @GetMapping("/tpo/students")
     public List<Map<String, Object>> getTpoStudents(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
             @RequestParam(required = false) String branch,
             @RequestParam(required = false) Double minCgpa) {
+        boolean ownerViewer = isOwnerViewer(actorEmail, ownerToken);
         return users.findAll().stream()
+            .filter(u -> ownerViewer || !isProtectedOwner(u))
             .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_STUDENT".equals(r.getName())))
             .filter(u -> branch == null || branch.isBlank() || "all".equalsIgnoreCase(branch)
                 || (u.getBranch() != null && u.getBranch().equalsIgnoreCase(branch.trim())))
@@ -382,7 +585,7 @@ public class CampusController {
         return drives.findAll();
     }
 
-    @PostMapping({"/drives", "/admin/drives"})
+    @PostMapping("/drives")
     public ResponseEntity<OnCampusDrive> createDrive(@RequestBody OnCampusDrive d) {
         if (d.getDriveStatus() == null || d.getDriveStatus().isBlank()) {
             d.setDriveStatus("OPEN");
@@ -431,17 +634,27 @@ public class CampusController {
     // ---------- Drive Applications Endpoints ----------
     @GetMapping("/applications")
     public List<DriveApplication> getApplications(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
             @RequestParam(required = false) Long driveId,
             @RequestParam(required = false) String studentEmail) {
-        if (driveId != null) return applications.findByDriveId(driveId);
-        if (studentEmail != null && !studentEmail.isBlank()) {
-            return applications.findByStudentEmailIgnoreCase(studentEmail.trim());
-        }
-        return applications.findAll();
+        boolean ownerViewer = isOwnerViewer(actorEmail, ownerToken);
+        List<DriveApplication> base;
+        if (driveId != null) base = applications.findByDriveId(driveId);
+        else if (studentEmail != null && !studentEmail.isBlank()) base = applications.findByStudentEmailIgnoreCase(studentEmail.trim());
+        else base = applications.findAll();
+
+        if (ownerViewer) return base;
+        return base.stream()
+            .filter(a -> !isOwnerEmail(a.getStudentEmail()))
+            .toList();
     }
 
     @PostMapping("/applications")
-    public ResponseEntity<?> applyToDrive(@RequestBody Map<String, Object> payload) {
+    public ResponseEntity<?> applyToDrive(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @RequestBody Map<String, Object> payload) {
         Object driveIdObj = payload.get("driveId");
         String studentEmail = (String) payload.get("studentEmail");
         if (driveIdObj == null || studentEmail == null || studentEmail.isBlank()) {
@@ -450,6 +663,9 @@ public class CampusController {
 
         Long driveId = Long.parseLong(driveIdObj.toString());
         String email = studentEmail.toLowerCase().trim();
+        if (isOwnerEmail(email) && !isOwnerViewer(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Not authorized"));
+        }
 
         Optional<OnCampusDrive> driveOpt = drives.findById(driveId);
         if (driveOpt.isEmpty()) {
@@ -479,23 +695,37 @@ public class CampusController {
     }
 
     @PatchMapping("/applications/{id}/status")
-    public ResponseEntity<?> updateApplicationStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> updateApplicationStatus(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @PathVariable Long id,
+            @RequestBody Map<String, String> payload) {
         Optional<DriveApplication> opt = applications.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        DriveApplication app = opt.get();
+        if (isOwnerEmail(app.getStudentEmail()) && !isOwnerViewer(actorEmail, ownerToken)) {
+            return ResponseEntity.notFound().build();
+        }
 
         String status = payload.get("status");
         if (status == null || status.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("error", "status is required"));
         }
 
-        DriveApplication app = opt.get();
         app.setStatus(status.trim());
         return ResponseEntity.ok(applications.save(app));
     }
 
     @DeleteMapping("/applications/{id}")
-    public ResponseEntity<?> deleteApplication(@PathVariable Long id) {
-        if (!applications.existsById(id)) return ResponseEntity.notFound().build();
+    public ResponseEntity<?> deleteApplication(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @PathVariable Long id) {
+        Optional<DriveApplication> opt = applications.findById(id);
+        if (opt.isEmpty()) return ResponseEntity.notFound().build();
+        if (isOwnerEmail(opt.get().getStudentEmail()) && !isOwnerViewer(actorEmail, ownerToken)) {
+            return ResponseEntity.notFound().build();
+        }
         applications.deleteById(id);
         return ResponseEntity.ok(Map.of("message", "Application withdrawn"));
     }
@@ -532,8 +762,13 @@ public class CampusController {
 
     // ---------- Super Admin Portal Endpoints ----------
     @GetMapping("/admin/stats")
-    public Map<String, Object> getAdminStats() {
-        List<User> allUsers = users.findAll();
+    public Map<String, Object> getAdminStats(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken) {
+        boolean ownerViewer = isOwnerViewer(actorEmail, ownerToken);
+        List<User> allUsers = users.findAll().stream()
+            .filter(u -> ownerViewer || !isProtectedOwner(u))
+            .toList();
         long totalStudents = allUsers.stream()
             .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_STUDENT".equals(r.getName())))
             .count();
@@ -555,7 +790,10 @@ public class CampusController {
         long openDrives = allDrives.stream()
             .filter(d -> d.getDriveStatus() == null || "OPEN".equalsIgnoreCase(d.getDriveStatus()))
             .count();
-        long selectedCount = applications.findAll().stream()
+        List<DriveApplication> visibleApps = applications.findAll().stream()
+            .filter(a -> ownerViewer || !isOwnerEmail(a.getStudentEmail()))
+            .toList();
+        long selectedCount = visibleApps.stream()
             .filter(a -> "Selected".equalsIgnoreCase(a.getStatus()))
             .count();
 
@@ -568,15 +806,19 @@ public class CampusController {
         stats.put("totalSuperAdmins", totalSuperAdmins);
         stats.put("totalDrives", allDrives.size());
         stats.put("openDrives", openDrives);
-        stats.put("totalApplications", applications.count());
+        stats.put("totalApplications", visibleApps.size());
         stats.put("selectedCount", selectedCount);
         stats.put("totalNotices", notices.count());
         return stats;
     }
 
     @GetMapping("/admin/tpo-requests")
-    public List<Map<String, Object>> getTpoRequests() {
+    public List<Map<String, Object>> getTpoRequests(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken) {
+        boolean ownerViewer = isOwnerViewer(actorEmail, ownerToken);
         return users.findAll().stream()
+            .filter(u -> ownerViewer || !isProtectedOwner(u))
             .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_TPO".equals(r.getName())))
             .sorted(Comparator.comparingInt(u -> "PENDING".equalsIgnoreCase(u.getAccountStatus()) ? 0 : 1))
             .map(u -> {
@@ -593,16 +835,26 @@ public class CampusController {
     }
 
     @PatchMapping("/admin/tpo-requests/{id}/status")
-    public ResponseEntity<?> updateTpoRequestStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> updateTpoRequestStatus(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @PathVariable Long id,
+            @RequestBody Map<String, String> payload) {
         Optional<User> opt = users.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
+
+        User u = opt.get();
+        if (isProtectedOwner(u)) {
+            if (!isOwnerViewer(actorEmail, ownerToken)) return ResponseEntity.notFound().build();
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Owner Super Admin account cannot be modified."));
+        }
 
         String status = payload.get("status");
         if (status == null || !List.of("APPROVED", "REJECTED", "PENDING").contains(status.toUpperCase().trim())) {
             return ResponseEntity.badRequest().body(Map.of("error", "Status must be APPROVED, REJECTED, or PENDING"));
         }
 
-        User u = opt.get();
         u.setAccountStatus(status.toUpperCase().trim());
         users.save(u);
         return ResponseEntity.ok(Map.of(
@@ -617,12 +869,15 @@ public class CampusController {
     public ResponseEntity<?> updateUserRole(
             @PathVariable Long id,
             @RequestHeader(value = "X-Actor-Email", required = false) String actorHeader,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
             @RequestBody Map<String, String> payload) {
         Optional<User> opt = users.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
 
+        String actorEmail = actorHeader != null && !actorHeader.isBlank() ? actorHeader : payload.get("actorEmail");
         User targetUser = opt.get();
         if (isProtectedOwner(targetUser)) {
+            if (!isOwnerViewer(actorEmail, ownerToken)) return ResponseEntity.notFound().build();
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("error", "Primary Super Admin email cannot be modified or demoted."));
         }
@@ -633,12 +888,11 @@ public class CampusController {
         }
         String nextRole = roleName.trim();
 
-        String actorEmail = actorHeader != null && !actorHeader.isBlank() ? actorHeader : payload.get("actorEmail");
         boolean requiresSuperAdmin = "ROLE_ADMIN".equals(nextRole)
             || "ROLE_SUPER_ADMIN".equals(nextRole)
             || hasPrivilegedAdminRole(targetUser);
 
-        if (requiresSuperAdmin && !isSuperAdminActor(actorEmail)) {
+        if (requiresSuperAdmin && !isSuperAdminActor(actorEmail, ownerToken)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("error", "Only a Super Admin can create or modify Admin and Super Admin accounts."));
         }
@@ -657,23 +911,26 @@ public class CampusController {
     public ResponseEntity<?> adminDeleteUser(
             @PathVariable Long id,
             @RequestHeader(value = "X-Actor-Email", required = false) String actorHeader,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
             @RequestParam(value = "actorEmail", required = false) String actorParam) {
         Optional<User> opt = users.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
 
+        String actorEmail = actorHeader != null && !actorHeader.isBlank() ? actorHeader : actorParam;
         User targetUser = opt.get();
         if (isProtectedOwner(targetUser)) {
+            if (!isOwnerViewer(actorEmail, ownerToken)) return ResponseEntity.notFound().build();
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("error", "Primary Super Admin email (" + OWNER_SUPER_ADMIN_EMAIL + ") cannot be removed."));
         }
 
-        String actorEmail = actorHeader != null && !actorHeader.isBlank() ? actorHeader : actorParam;
-        if (hasPrivilegedAdminRole(targetUser) && !isSuperAdminActor(actorEmail)) {
+        if (hasPrivilegedAdminRole(targetUser) && !isSuperAdminActor(actorEmail, ownerToken)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("error", "Only a Super Admin can remove an Admin or Super Admin account."));
         }
 
         applications.deleteAllByStudentEmailIgnoreCase(targetUser.getEmail());
+        documents.deleteAllByStudentEmailIgnoreCase(targetUser.getEmail());
         users.delete(targetUser);
         return ResponseEntity.ok(Map.of("message", "User deleted", "email", targetUser.getEmail()));
     }
@@ -693,14 +950,5 @@ public class CampusController {
     @PostMapping("/admin/skills/roles")
     public ResponseEntity<JobRole> createRole(@RequestBody JobRole role) {
         return ResponseEntity.status(201).body(roles.save(role));
-    }
-
-    @GetMapping("/off-campus-jobs")
-    public List<Map<String, String>> offCampusJobs() {
-        return List.of(
-            Map.of("company", "Example Tech", "role", "Graduate Software Engineer", "type", "Off-campus", "url", "https://www.linkedin.com/jobs/"),
-            Map.of("company", "Career Portal", "role", "Entry-level Analyst", "type", "Off-campus", "url", "https://www.naukri.com/"),
-            Map.of("company", "Internship Portal", "role", "Software Development Intern", "type", "Internship", "url", "https://internshala.com/")
-        );
     }
 }

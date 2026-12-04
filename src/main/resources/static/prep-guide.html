@@ -6,7 +6,7 @@
     <title>Prep Guide | CampSkil</title>
     <script>
         if (localStorage.getItem('cc_session') !== 'active') {
-            window.location.replace('test.html');
+            window.location.replace('login.html');
         } else if (localStorage.getItem('cc_current_role') === 'TPO') {
             window.location.replace('tpo-dashboard.html');
         } else if (localStorage.getItem('cc_current_role') === 'Super Admin' || localStorage.getItem('cc_current_role') === 'Admin') {
@@ -387,7 +387,7 @@
 
         document.addEventListener("DOMContentLoaded", () => {
             if (localStorage.getItem('cc_session') !== 'active') {
-                window.location.href = 'test.html'; return;
+                window.location.href = 'login.html'; return;
             }
 
             let role = localStorage.getItem('cc_current_role') || "Student";
@@ -402,8 +402,8 @@
             if (document.getElementById('displayInitial')) document.getElementById('displayInitial').textContent = initChar;
 
             document.getElementById('logoutBtn').addEventListener('click', () => {
-                localStorage.removeItem('cc_session'); localStorage.removeItem('cc_current_role'); localStorage.removeItem('cc_display_details');
-                window.location.href = 'test.html';
+                localStorage.removeItem('cc_session'); localStorage.removeItem('cc_current_role'); localStorage.removeItem('cc_display_details'); localStorage.removeItem('cc_applications');
+                window.location.href = 'login.html';
             });
 
             // Notification Logic
@@ -439,7 +439,8 @@
 
             // --- FOOLPROOF OFF-CAMPUS LINKS ENGINE ---
             function generateOffCampusLinks() {
-                const targetRole = localStorage.getItem('cc_target_role') || 'Software Engineer';
+                const emailKey = (details["Email"] || '').toLowerCase().trim();
+                const targetRole = (emailKey && localStorage.getItem(`cc_target_role_${emailKey}`)) || 'Software Engineer';
                 const encodedRole = encodeURIComponent(targetRole);
                 const dashRole = targetRole.toLowerCase().replace(/\s+/g, '-'); 
 

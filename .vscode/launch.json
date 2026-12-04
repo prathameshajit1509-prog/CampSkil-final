@@ -3,10 +3,17 @@
   "configurations": [
     {
       "type": "java",
-      "name": "Run CampusConnect",
+      "name": "CampSkilApplication",
       "request": "launch",
-      "mainClass": "com.campusconnect.CampusConnectApplication",
+      "mainClass": "com.campusconnect.CampSkilApplication",
       "projectName": "campus-connect"
+    },
+    {
+      "type": "java",
+      "name": "Run CampSkil",
+      "request": "launch",
+      "mainClass": "com.campusconnect.CampSkilApplication",
+      "projectName": "campskil"
     }
   ]
 }

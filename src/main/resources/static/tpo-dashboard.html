@@ -7,11 +7,13 @@
     <script>
         (function () {
             if (localStorage.getItem('cc_session') !== 'active') {
-                window.location.replace('test.html');
+                window.location.replace('login.html');
                 return;
             }
             const role = localStorage.getItem('cc_current_role') || 'Student';
-            if (role !== 'TPO' && role !== 'Super Admin' && role !== 'Admin') {
+            if (role === 'Super Admin' || role === 'Admin') {
+                window.location.replace('admin-dashboard.html');
+            } else if (role !== 'TPO') {
                 window.location.replace('dashboard.html');
             }
         })();
@@ -834,7 +836,7 @@
                 localStorage.removeItem('cc_session');
                 localStorage.removeItem('cc_current_role');
                 localStorage.removeItem('cc_display_details');
-                window.location.href = 'test.html';
+                window.location.href = 'login.html';
             };
             document.getElementById('logoutBtn').addEventListener('click', doLogout);
             document.getElementById('logoutBtnMobile').addEventListener('click', doLogout);
@@ -906,5 +908,6 @@
             await Promise.all([loadStats(), loadDrives(), loadApplications(), loadStudents(), loadNotices()]);
         });
     </script>
+<script src="/app-api.js"></script>
 </body>
 </html>

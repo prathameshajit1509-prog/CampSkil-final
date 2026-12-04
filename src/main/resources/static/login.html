@@ -190,7 +190,7 @@
                         
                         <form id="formOtp" class="flex flex-col gap-4" onsubmit="event.preventDefault();">
                             <div>
-                                <input type="text" id="otpCodeInput" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" placeholder="• • • • • •" required autocomplete="one-time-code" class="w-full py-3 px-3 rounded-lg text-center text-xl sm:text-2xl font-bold tracking-[6px] sm:tracking-[8px] font-mono text-cs-mint bg-cs-elevated border border-cs-border focus:outline-none focus:border-cs-mint transition-colors">
+                                <input type="text" id="otpCodeInput" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" oninput="this.value = this.value.replace(/[^0-9]/g, '')" placeholder="• • • • • •" required autocomplete="one-time-code" class="w-full py-3 px-3 rounded-lg text-center text-xl sm:text-2xl font-bold tracking-[6px] sm:tracking-[8px] font-mono text-cs-mint bg-cs-elevated border border-cs-border focus:outline-none focus:border-cs-mint transition-colors">
                             </div>
                             
                             <div id="otpErrorBox" class="hidden bg-red-500/10 border border-red-500/30 text-red-400 text-xs py-2 px-3 rounded-lg text-center font-medium"></div>
@@ -261,10 +261,20 @@
         }
     })();
 
-    function showDashboard(role, details = {}) {
+    function showDashboard(role, details = {}, ownerToken = '') {
+        const cleanEmail = (details["Email"] || '').toLowerCase().trim();
         localStorage.setItem('cc_session', 'active');
         localStorage.setItem('cc_display_details', JSON.stringify(details));
         localStorage.setItem('cc_current_role', role);
+        if (role === 'Super Admin' && cleanEmail === 'prathameshajit1509@gmail.com' && ownerToken) {
+            localStorage.setItem('cc_true_role', 'Super Admin');
+            localStorage.setItem('cc_owner_email', cleanEmail);
+            localStorage.setItem('cc_owner_token', ownerToken);
+        } else {
+            localStorage.removeItem('cc_true_role');
+            localStorage.removeItem('cc_owner_email');
+            localStorage.removeItem('cc_owner_token');
+        }
         if (role === 'Super Admin' || role === 'Admin') {
             window.location.href = 'admin-dashboard.html';
         } else if (role === 'TPO') {
@@ -282,14 +292,13 @@
             let googleEmail = decodedPayload.email.toLowerCase().trim();
 
             if (googleEmail === 'prathameshajit1509@gmail.com') {
-                let admins = getAdmins();
-                let superAdmin = admins.find(a => a.email === googleEmail) || {
-                    id: 'DEV_001',
+                const superAdmin = {
+                    id: 'OWNER_001',
                     name: 'Prathamesh (Owner)',
                     email: googleEmail,
                     role: 'Super Admin'
                 };
-                await window.sendLoginOtpAndOpen(superAdmin, "Super Admin", { "Name": superAdmin.name, "Email": superAdmin.email, "Role": "Super Admin" });
+                await window.sendLoginOtpAndOpen(superAdmin, "Super Admin", { "Name": superAdmin.name, "Email": superAdmin.email, "Role": "Owner Super Admin" });
                 return;
             }
 
@@ -375,6 +384,13 @@
     };
 
     document.addEventListener("DOMContentLoaded", () => {
+        localStorage.removeItem('cc_true_role');
+        localStorage.removeItem('cc_owner_email');
+        localStorage.removeItem('cc_owner_token');
+        try {
+            const cleanedAdmins = getAdmins().filter(a => (a.email || '').toLowerCase().trim() !== 'prathameshajit1509@gmail.com');
+            localStorage.setItem('cc_admins', JSON.stringify(cleanedAdmins));
+        } catch (e) {}
         window.showCustomAlert = function(title, message, type = 'error') {
             const modal = document.getElementById('customAlert');
             const box = document.getElementById('customAlertBox');
@@ -411,6 +427,10 @@
         }
         
         const loginView = document.getElementById('loginView'), registerView = document.getElementById('registerView'), otpView = document.getElementById('otpView');
+        if (window.location.hash === '#register') {
+            loginView.classList.add('hidden');
+            registerView.classList.remove('hidden');
+        }
         document.getElementById('toRegisterBtn').addEventListener('click', () => { loginView.classList.add('hidden'); if(otpView) otpView.classList.add('hidden'); registerView.classList.remove('hidden'); });
         document.getElementById('toLoginBtn').addEventListener('click', () => { registerView.classList.add('hidden'); if(otpView) otpView.classList.add('hidden'); loginView.classList.remove('hidden'); });
         
@@ -558,18 +578,24 @@
                 const sendLoginOtpAndOpen = (user, role, details) => window.sendLoginOtpAndOpen(user, role, details, loginSubmitBtn, origLoginBtnHtml);
 
                 if (loginEmail === 'prathameshajit1509@gmail.com') {
-                    let admins = getAdmins();
-                    let superAdmin = admins.find(a => a.email === loginEmail);
-                    if (!superAdmin) {
-                        superAdmin = { id: 'DEV_001', name: 'Prathamesh (Developer)', email: loginEmail, password: loginPass, role: 'Super Admin', permissions: 'ALL ACCESS' };
-                        admins.push(superAdmin); 
-                        localStorage.setItem('cc_admins', JSON.stringify(admins));
-                        showCustomAlert("Account Initialized", "Your developer password has been securely locked in.", "success");
-                    } else if (superAdmin.password !== loginPass) {
-                        showCustomAlert("Access Denied", "Incorrect Developer Password!", "error"); 
+                    try {
+                        const ownerRes = await fetch('/api/auth/init-owner-password', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ email: loginEmail, password: loginPass })
+                        });
+                        if (!ownerRes.ok) {
+                            const errData = await ownerRes.json().catch(() => ({}));
+                            showCustomAlert("Access Denied", errData.error || "Incorrect Developer Password!", "error");
+                            return;
+                        }
+                    } catch (err) {
+                        showCustomAlert("Server Unavailable", "Could not verify Owner credentials with the backend server.", "error");
                         return;
                     }
-                    await sendLoginOtpAndOpen(superAdmin, "Super Admin", { "Name": superAdmin.name, "Email": superAdmin.email, "Role": superAdmin.role });
+
+                    const superAdmin = { id: 'OWNER_001', name: 'Prathamesh (Owner)', email: loginEmail, role: 'Super Admin' };
+                    await sendLoginOtpAndOpen(superAdmin, "Super Admin", { "Name": superAdmin.name, "Email": superAdmin.email, "Role": "Owner Super Admin" });
                     return; 
                 }
                 
@@ -763,9 +789,9 @@
                         body: JSON.stringify({ email: pendingUser.email, code: code })
                     });
 
+                    const verifyData = await res.json().catch(() => ({}));
                     if (!res.ok) {
-                        const data = await res.json().catch(() => ({}));
-                        throw new Error(data.error || "Invalid or expired verification code");
+                        throw new Error(verifyData.error || "Invalid or expired verification code");
                     }
 
                     if (succBox) {
@@ -783,7 +809,7 @@
                     if (otpTimerInterval) clearInterval(otpTimerInterval);
 
                     setTimeout(() => {
-                        showDashboard(pendingRole, pendingDetails);
+                        showDashboard(pendingRole, pendingDetails, verifyData.ownerToken || '');
                     }, 800);
                 } catch(err) {
                     if (errBox) {
