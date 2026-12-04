@@ -11,7 +11,7 @@
                 return;
             }
             const role = localStorage.getItem('cc_current_role') || 'Student';
-            if (role !== 'TPO' && role !== 'Super Admin') {
+            if (role !== 'TPO' && role !== 'Super Admin' && role !== 'Admin') {
                 window.location.replace('dashboard.html');
             }
         })();

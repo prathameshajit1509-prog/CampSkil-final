@@ -17,6 +17,8 @@ import java.util.*;
 @RequestMapping("/api")
 @CrossOrigin(origins = "*")
 public class CampusController {
+    private static final String OWNER_SUPER_ADMIN_EMAIL = "prathameshajit1509@gmail.com";
+
     private final DriveRepository drives;
     private final JobRoleRepository roles;
     private final PdfGeneratorService pdf;
@@ -86,6 +88,24 @@ public class CampusController {
         if (val == null) return null;
         String s = val.toString().trim();
         return s.isEmpty() ? null : s;
+    }
+
+    private boolean isProtectedOwner(User u) {
+        return u != null && OWNER_SUPER_ADMIN_EMAIL.equalsIgnoreCase(u.getEmail());
+    }
+
+    private boolean hasPrivilegedAdminRole(User u) {
+        return u != null && u.getRoles().stream()
+            .anyMatch(r -> "ROLE_ADMIN".equals(r.getName()) || "ROLE_SUPER_ADMIN".equals(r.getName()));
+    }
+
+    private boolean isSuperAdminActor(String actorEmail) {
+        if (actorEmail == null || actorEmail.isBlank()) return false;
+        String clean = actorEmail.toLowerCase().trim();
+        if (OWNER_SUPER_ADMIN_EMAIL.equalsIgnoreCase(clean)) return true;
+        return users.findByEmail(clean)
+            .map(u -> u.getRoles().stream().anyMatch(r -> "ROLE_SUPER_ADMIN".equals(r.getName())))
+            .orElse(false);
     }
 
     // ---------- Users & TPO Auth Endpoints ----------
@@ -220,7 +240,8 @@ public class CampusController {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
                 .body(Map.of("error", "Phone number is required on your profile before logging in."));
         }
-        String primaryRole = roleNames.contains("ROLE_ADMIN") ? "Super Admin"
+        String primaryRole = (isProtectedOwner(u) || roleNames.contains("ROLE_SUPER_ADMIN")) ? "Super Admin"
+            : roleNames.contains("ROLE_ADMIN") ? "Admin"
             : roleNames.contains("ROLE_TPO") ? "TPO"
             : "Student";
 
@@ -268,6 +289,10 @@ public class CampusController {
         }
 
         email = email.toLowerCase().trim();
+        if (OWNER_SUPER_ADMIN_EMAIL.equalsIgnoreCase(email)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Primary Super Admin account cannot be removed."));
+        }
 
         // Check DB password BEFORE verifying OTP so a password typo does not consume a valid OTP
         Optional<User> opt = users.findByEmail(email);
@@ -517,8 +542,13 @@ public class CampusController {
             .toList();
         long pendingTpos = allTpos.stream().filter(u -> "PENDING".equalsIgnoreCase(u.getAccountStatus())).count();
         long approvedTpos = allTpos.stream().filter(u -> "APPROVED".equalsIgnoreCase(u.getAccountStatus())).count();
+        long totalSuperAdmins = allUsers.stream()
+            .filter(u -> isProtectedOwner(u) || u.getRoles().stream().anyMatch(r -> "ROLE_SUPER_ADMIN".equals(r.getName())))
+            .count();
         long totalAdmins = allUsers.stream()
-            .filter(u -> u.getRoles().stream().anyMatch(r -> "ROLE_ADMIN".equals(r.getName())))
+            .filter(u -> !isProtectedOwner(u)
+                && u.getRoles().stream().anyMatch(r -> "ROLE_ADMIN".equals(r.getName()))
+                && u.getRoles().stream().noneMatch(r -> "ROLE_SUPER_ADMIN".equals(r.getName())))
             .count();
 
         List<OnCampusDrive> allDrives = drives.findAll();
@@ -535,6 +565,7 @@ public class CampusController {
         stats.put("pendingTpos", pendingTpos);
         stats.put("approvedTpos", approvedTpos);
         stats.put("totalAdmins", totalAdmins);
+        stats.put("totalSuperAdmins", totalSuperAdmins);
         stats.put("totalDrives", allDrives.size());
         stats.put("openDrives", openDrives);
         stats.put("totalApplications", applications.count());
@@ -583,36 +614,68 @@ public class CampusController {
     }
 
     @PatchMapping("/admin/users/{id}/role")
-    public ResponseEntity<?> updateUserRole(@PathVariable Long id, @RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> updateUserRole(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorHeader,
+            @RequestBody Map<String, String> payload) {
         Optional<User> opt = users.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
 
-        String roleName = payload.get("role");
-        if (roleName == null || !List.of("ROLE_STUDENT", "ROLE_TPO", "ROLE_ADMIN").contains(roleName.trim())) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Role must be ROLE_STUDENT, ROLE_TPO, or ROLE_ADMIN"));
+        User targetUser = opt.get();
+        if (isProtectedOwner(targetUser)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Primary Super Admin email cannot be modified or demoted."));
         }
 
-        Role role = roleRepo.findByName(roleName.trim()).orElseGet(() -> roleRepo.save(new Role(roleName.trim())));
-        User u = opt.get();
-        u.setRoles(new HashSet<>(Set.of(role)));
-        users.save(u);
-        return ResponseEntity.ok(Map.of("message", "User role updated", "id", u.getId(), "role", role.getName()));
+        String roleName = payload.get("role");
+        if (roleName == null || !List.of("ROLE_STUDENT", "ROLE_TPO", "ROLE_ADMIN", "ROLE_SUPER_ADMIN").contains(roleName.trim())) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Role must be ROLE_STUDENT, ROLE_TPO, ROLE_ADMIN, or ROLE_SUPER_ADMIN"));
+        }
+        String nextRole = roleName.trim();
+
+        String actorEmail = actorHeader != null && !actorHeader.isBlank() ? actorHeader : payload.get("actorEmail");
+        boolean requiresSuperAdmin = "ROLE_ADMIN".equals(nextRole)
+            || "ROLE_SUPER_ADMIN".equals(nextRole)
+            || hasPrivilegedAdminRole(targetUser);
+
+        if (requiresSuperAdmin && !isSuperAdminActor(actorEmail)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Only a Super Admin can create or modify Admin and Super Admin accounts."));
+        }
+
+        Role role = roleRepo.findByName(nextRole).orElseGet(() -> roleRepo.save(new Role(nextRole)));
+        targetUser.setRoles(new HashSet<>(Set.of(role)));
+        if ("ROLE_TPO".equals(nextRole) || "ROLE_ADMIN".equals(nextRole) || "ROLE_SUPER_ADMIN".equals(nextRole)) {
+            targetUser.setAccountStatus("APPROVED");
+        }
+        users.save(targetUser);
+        return ResponseEntity.ok(Map.of("message", "User role updated", "id", targetUser.getId(), "role", role.getName()));
     }
 
     @Transactional
     @DeleteMapping("/admin/users/{id}")
-    public ResponseEntity<?> adminDeleteUser(@PathVariable Long id) {
+    public ResponseEntity<?> adminDeleteUser(
+            @PathVariable Long id,
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorHeader,
+            @RequestParam(value = "actorEmail", required = false) String actorParam) {
         Optional<User> opt = users.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
 
-        User u = opt.get();
-        if ("admin@campusconnect.com".equalsIgnoreCase(u.getEmail())) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Cannot delete primary Super Admin account"));
+        User targetUser = opt.get();
+        if (isProtectedOwner(targetUser)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Primary Super Admin email (" + OWNER_SUPER_ADMIN_EMAIL + ") cannot be removed."));
         }
 
-        applications.deleteAllByStudentEmailIgnoreCase(u.getEmail());
-        users.delete(u);
-        return ResponseEntity.ok(Map.of("message", "User deleted", "email", u.getEmail()));
+        String actorEmail = actorHeader != null && !actorHeader.isBlank() ? actorHeader : actorParam;
+        if (hasPrivilegedAdminRole(targetUser) && !isSuperAdminActor(actorEmail)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("error", "Only a Super Admin can remove an Admin or Super Admin account."));
+        }
+
+        applications.deleteAllByStudentEmailIgnoreCase(targetUser.getEmail());
+        users.delete(targetUser);
+        return ResponseEntity.ok(Map.of("message", "User deleted", "email", targetUser.getEmail()));
     }
 
     // ---------- Skills & Roles Endpoints ----------

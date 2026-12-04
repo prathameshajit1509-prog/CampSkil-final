@@ -265,7 +265,7 @@
         localStorage.setItem('cc_session', 'active');
         localStorage.setItem('cc_display_details', JSON.stringify(details));
         localStorage.setItem('cc_current_role', role);
-        if (role === 'Super Admin') {
+        if (role === 'Super Admin' || role === 'Admin') {
             window.location.href = 'admin-dashboard.html';
         } else if (role === 'TPO') {
             window.location.href = 'tpo-dashboard.html';
@@ -283,54 +283,17 @@
 
             if (googleEmail === 'prathameshajit1509@gmail.com') {
                 let admins = getAdmins();
-                let superAdmin = admins.find(a => a.email === googleEmail);
-                if (!superAdmin) {
-                    showCustomAlert("Account Not Found", "This account does not exist yet. Please create an account first.", "error");
-                    return;
-                }
-                await window.sendLoginOtpAndOpen(superAdmin, "Super Admin", { "Name": superAdmin.name, "Email": superAdmin.email, "Role": superAdmin.role });
+                let superAdmin = admins.find(a => a.email === googleEmail) || {
+                    id: 'DEV_001',
+                    name: 'Prathamesh (Owner)',
+                    email: googleEmail,
+                    role: 'Super Admin'
+                };
+                await window.sendLoginOtpAndOpen(superAdmin, "Super Admin", { "Name": superAdmin.name, "Email": superAdmin.email, "Role": "Super Admin" });
                 return;
             }
 
-            let tpos = getTpos();
-            let tpoMatch = tpos.find(t => t.email === googleEmail);
-            if (tpoMatch) {
-                try {
-                    const uRes = await fetch('/api/users');
-                    if (uRes.ok) {
-                        const dbUsers = await uRes.json();
-                        const dbTpo = dbUsers.find(u => u.email && u.email.toLowerCase() === googleEmail);
-                        if (dbTpo && dbTpo.accountStatus) {
-                            tpoMatch.status = dbTpo.accountStatus.toLowerCase();
-                            localStorage.setItem('cc_tpos', JSON.stringify(tpos));
-                        }
-                    }
-                } catch (e) {}
-
-                if (tpoMatch.status === 'rejected') {
-                    showCustomAlert("Access Declined", "Your TPO account request was declined by Admin.", "error");
-                    return;
-                }
-                if (tpoMatch.status === 'pending') {
-                    showCustomAlert("Pending Approval", "Your TPO account has not been approved yet.", "error");
-                    return;
-                }
-                await window.sendLoginOtpAndOpen(tpoMatch, "TPO", { "Name": tpoMatch.name, "Email": tpoMatch.email, "College UID": tpoMatch.uid });
-                return;
-            }
-
-            let students = getStudents();
-            let studentMatch = students.find(s => s.email === googleEmail);
-            if (studentMatch) {
-                if (!studentMatch.phone || !String(studentMatch.phone).trim()) {
-                    showCustomAlert("Phone Required", "A valid phone number is mandatory on your account before logging in.", "error");
-                    return;
-                }
-                await window.sendLoginOtpAndOpen(studentMatch, "Student", { "Name": studentMatch.name, "Email": studentMatch.email, "Dept": studentMatch.dept || "", "CGPA": studentMatch.cgpa || "", "Enroll ID": studentMatch.enrollment || "" });
-                return;
-            }
-
-            // Also check backend database in case the account exists in DB but not in this browser's localStorage
+            // Check live backend database first so promoted roles (Admin / Super Admin / TPO) take precedence
             try {
                 const res = await fetch('/api/users');
                 if (res.ok) {
@@ -338,10 +301,15 @@
                     const dbMatch = dbUsers.find(u => u.email && u.email.toLowerCase().trim() === googleEmail && !u.oauthDummy);
                     if (dbMatch) {
                         const rolesList = Array.isArray(dbMatch.roles) ? dbMatch.roles : [];
-                        const resolvedRole = rolesList.includes('ROLE_ADMIN') ? 'Super Admin'
+                        const resolvedRole = rolesList.includes('ROLE_SUPER_ADMIN') ? 'Super Admin'
+                            : rolesList.includes('ROLE_ADMIN') ? 'Admin'
                             : rolesList.includes('ROLE_TPO') ? 'TPO'
                             : 'Student';
 
+                        if (dbMatch.accountStatus === 'REJECTED') {
+                            showCustomAlert("Access Declined", "Your account request was declined by Admin.", "error");
+                            return;
+                        }
                         if (dbMatch.accountStatus === 'PENDING') {
                             showCustomAlert("Pending Approval", "Your account has not been approved yet.", "error");
                             return;
@@ -371,6 +339,32 @@
                 }
             } catch (e) {
                 console.warn("Backend user lookup error:", e);
+            }
+
+            let tpos = getTpos();
+            let tpoMatch = tpos.find(t => t.email === googleEmail);
+            if (tpoMatch) {
+                if (tpoMatch.status === 'rejected') {
+                    showCustomAlert("Access Declined", "Your TPO account request was declined by Admin.", "error");
+                    return;
+                }
+                if (tpoMatch.status === 'pending') {
+                    showCustomAlert("Pending Approval", "Your TPO account has not been approved yet.", "error");
+                    return;
+                }
+                await window.sendLoginOtpAndOpen(tpoMatch, "TPO", { "Name": tpoMatch.name, "Email": tpoMatch.email, "College UID": tpoMatch.uid });
+                return;
+            }
+
+            let students = getStudents();
+            let studentMatch = students.find(s => s.email === googleEmail);
+            if (studentMatch) {
+                if (!studentMatch.phone || !String(studentMatch.phone).trim()) {
+                    showCustomAlert("Phone Required", "A valid phone number is mandatory on your account before logging in.", "error");
+                    return;
+                }
+                await window.sendLoginOtpAndOpen(studentMatch, "Student", { "Name": studentMatch.name, "Email": studentMatch.email, "Dept": studentMatch.dept || "", "CGPA": studentMatch.cgpa || "", "Enroll ID": studentMatch.enrollment || "" });
+                return;
             }
 
             showCustomAlert("Account Not Found", `No CampSkil account exists for ${googleEmail}. Please create an account first.`, "error");
@@ -579,45 +573,7 @@
                     return; 
                 }
                 
-                let tpos = getTpos();
-                let tpoMatch = tpos.find(t => t.email === loginEmail);
-                if (tpoMatch) {
-                    if (tpoMatch.password !== loginPass) { showCustomAlert("Access Denied", "Incorrect TPO Password!", "error"); return; }
-                    try {
-                        const res = await fetch('/api/users/login', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ email: loginEmail, password: loginPass })
-                        });
-                        if (res.ok) {
-                            tpoMatch.status = 'approved';
-                            localStorage.setItem('cc_tpos', JSON.stringify(tpos));
-                        } else if (res.status === 403) {
-                            const errData = await res.json().catch(() => ({}));
-                            showCustomAlert("Access Blocked", errData.error || "Your TPO account is awaiting approval.", "error");
-                            return;
-                        }
-                    } catch (e) {}
-
-                    if (tpoMatch.status === 'rejected') { showCustomAlert("Access Declined", "Your TPO account request was declined.", "error"); return; }
-                    if (tpoMatch.status === 'pending') { showCustomAlert("Pending Approval", "Your TPO account has not been approved yet.", "error"); return; }
-                    await sendLoginOtpAndOpen(tpoMatch, "TPO", { "Name": tpoMatch.name, "Email": tpoMatch.email, "College UID": tpoMatch.uid });
-                    return;
-                }
-                
-                let students = getStudents();
-                let studentMatch = students.find(s => s.email === loginEmail);
-                if (studentMatch) {
-                    if (studentMatch.password !== loginPass) { showCustomAlert("Access Denied", "Incorrect Password!", "error"); return; }
-                    if (!studentMatch.phone || !String(studentMatch.phone).trim()) {
-                        showCustomAlert("Phone Required", "A valid phone number is mandatory before logging in.", "error");
-                        return;
-                    }
-                    await sendLoginOtpAndOpen(studentMatch, "Student", { "Name": studentMatch.name, "Email": studentMatch.email, "Dept": studentMatch.dept, "CGPA": studentMatch.cgpa, "Enroll ID": studentMatch.enrollment });
-                    return; 
-                }
-
-                // Check backend database
+                // Check backend database first so promoted roles / updated statuses take precedence
                 let backendErrMsg = null;
                 try {
                     if (loginSubmitBtn) {
@@ -641,12 +597,39 @@
                 } catch(err) {
                     console.warn("Backend auth check error:", err);
                 }
-                
+
                 if (loginSubmitBtn) {
                     loginSubmitBtn.disabled = false;
                     loginSubmitBtn.innerHTML = origLoginBtnHtml;
                 }
-                showCustomAlert(backendErrMsg ? "Access Blocked" : "Not Found", backendErrMsg || "Account not found or password incorrect.", "error");
+                if (backendErrMsg) {
+                    showCustomAlert("Access Blocked", backendErrMsg, "error");
+                    return;
+                }
+
+                let tpos = getTpos();
+                let tpoMatch = tpos.find(t => t.email === loginEmail);
+                if (tpoMatch) {
+                    if (tpoMatch.password !== loginPass) { showCustomAlert("Access Denied", "Incorrect TPO Password!", "error"); return; }
+                    if (tpoMatch.status === 'rejected') { showCustomAlert("Access Declined", "Your TPO account request was declined.", "error"); return; }
+                    if (tpoMatch.status === 'pending') { showCustomAlert("Pending Approval", "Your TPO account has not been approved yet.", "error"); return; }
+                    await sendLoginOtpAndOpen(tpoMatch, "TPO", { "Name": tpoMatch.name, "Email": tpoMatch.email, "College UID": tpoMatch.uid });
+                    return;
+                }
+                
+                let students = getStudents();
+                let studentMatch = students.find(s => s.email === loginEmail);
+                if (studentMatch) {
+                    if (studentMatch.password !== loginPass) { showCustomAlert("Access Denied", "Incorrect Password!", "error"); return; }
+                    if (!studentMatch.phone || !String(studentMatch.phone).trim()) {
+                        showCustomAlert("Phone Required", "A valid phone number is mandatory before logging in.", "error");
+                        return;
+                    }
+                    await sendLoginOtpAndOpen(studentMatch, "Student", { "Name": studentMatch.name, "Email": studentMatch.email, "Dept": studentMatch.dept, "CGPA": studentMatch.cgpa, "Enroll ID": studentMatch.enrollment });
+                    return; 
+                }
+
+                showCustomAlert("Not Found", "Account not found or password incorrect.", "error");
             });
         }
         

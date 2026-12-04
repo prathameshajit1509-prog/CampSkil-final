@@ -13,7 +13,7 @@
             const role = localStorage.getItem('cc_current_role') || 'Student';
             if (role === 'TPO') {
                 window.location.replace('tpo-dashboard.html');
-            } else if (role !== 'Super Admin') {
+            } else if (role !== 'Super Admin' && role !== 'Admin') {
                 window.location.replace('dashboard.html');
             }
         })();
@@ -78,7 +78,7 @@
         </div>
 
         <div class="flex-1 overflow-y-auto px-4 py-6">
-            <p class="text-[11px] font-bold text-cs-faint uppercase tracking-wider mb-4">Super Admin Console</p>
+            <p id="sidebarConsoleLabel" class="text-[11px] font-bold text-cs-faint uppercase tracking-wider mb-4">Admin Console</p>
             <nav class="flex flex-col gap-2">
                 <button data-tab="overview" class="nav-tab flex items-center gap-3 px-4 py-3 bg-cs-mint/10 text-cs-mint rounded-xl font-medium transition-all text-left w-full">
                     <i class="fa-solid fa-gauge-high w-5 text-center"></i> Overview
@@ -119,7 +119,7 @@
         <header class="h-20 bg-cs-bg border-b border-cs-border flex items-center justify-between px-6 lg:px-8 shrink-0 z-30">
             <div class="flex items-center gap-3">
                 <h1 id="pageTitle" class="font-poppins font-bold text-xl text-cs-text tracking-tight">Admin Control Center</h1>
-                <span class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                <span id="headerRoleBadge" class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">
                     <i class="fa-solid fa-crown"></i> Super Admin
                 </span>
             </div>
@@ -225,7 +225,7 @@
                                 <h3 class="font-poppins font-bold text-base text-cs-text">Platform Role Breakdown</h3>
                                 <button onclick="switchTab('users')" class="text-xs font-semibold text-cs-mint hover:underline">Manage Users</button>
                             </div>
-                            <div id="overviewRoleStats" class="p-5 grid grid-cols-3 gap-4">
+                            <div id="overviewRoleStats" class="p-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
                                 <div class="p-4 rounded-xl bg-cs-surface border border-cs-border text-center">
                                     <div id="breakdownStudents" class="text-2xl font-bold text-cs-text">0</div>
                                     <div class="text-[11px] text-cs-muted mt-1">Students</div>
@@ -235,8 +235,12 @@
                                     <div class="text-[11px] text-cs-muted mt-1">Approved TPOs</div>
                                 </div>
                                 <div class="p-4 rounded-xl bg-cs-surface border border-cs-border text-center">
-                                    <div id="breakdownAdmins" class="text-2xl font-bold text-purple-300">0</div>
+                                    <div id="breakdownAdmins" class="text-2xl font-bold text-blue-300">0</div>
                                     <div class="text-[11px] text-cs-muted mt-1">Admins</div>
+                                </div>
+                                <div class="p-4 rounded-xl bg-cs-surface border border-cs-border text-center">
+                                    <div id="breakdownSuperAdmins" class="text-2xl font-bold text-purple-300">0</div>
+                                    <div class="text-[11px] text-cs-muted mt-1">Super Admins</div>
                                 </div>
                             </div>
                         </div>
@@ -278,6 +282,10 @@
 
                 <!-- TAB 3: USERS & ROLES -->
                 <section id="tab-users" class="tab-panel hidden flex-col gap-6">
+                    <div id="adminRestrictionBanner" class="hidden custom-card p-4 border-yellow-500/30 bg-yellow-500/10 text-yellow-200 text-xs flex items-center gap-3">
+                        <i class="fa-solid fa-lock text-yellow-400"></i>
+                        <span>Signed in as <strong>Admin</strong> — you can manage Students and TPOs. Assigning or modifying Admin / Super Admin accounts requires <strong>Super Admin</strong> permission.</span>
+                    </div>
                     <div class="custom-card p-4 flex flex-col md:flex-row items-center justify-between gap-4">
                         <div class="relative w-full md:w-80 flex items-center">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 text-cs-faint text-xs"></i>
@@ -289,6 +297,7 @@
                                 <option value="ROLE_STUDENT">Students</option>
                                 <option value="ROLE_TPO">TPOs</option>
                                 <option value="ROLE_ADMIN">Admins</option>
+                                <option value="ROLE_SUPER_ADMIN">Super Admins</option>
                             </select>
                             <span id="usersCountLabel" class="text-xs font-semibold text-cs-muted whitespace-nowrap">0 users</span>
                         </div>
@@ -431,6 +440,7 @@
                 document.getElementById('breakdownStudents').textContent = s.totalStudents ?? 0;
                 document.getElementById('breakdownTpos').textContent = s.approvedTpos ?? 0;
                 document.getElementById('breakdownAdmins').textContent = s.totalAdmins ?? 0;
+                document.getElementById('breakdownSuperAdmins').textContent = s.totalSuperAdmins ?? 0;
 
                 const badge = document.getElementById('sidebarPendingBadge');
                 if (s.pendingTpos > 0) {
@@ -536,6 +546,10 @@
             }
         }
 
+        const OWNER_SUPER_ADMIN_EMAIL = 'prathameshajit1509@gmail.com';
+        let actorEmail = '';
+        let actorIsSuperAdmin = false;
+
         function renderUsers() {
             const q = (document.getElementById('userSearchInput').value || '').toLowerCase().trim();
             const roleFilter = document.getElementById('userRoleFilter').value;
@@ -558,15 +572,38 @@
             }
 
             tbody.innerHTML = filtered.map(u => {
-                const primaryRole = (u.roles || []).includes('ROLE_ADMIN') ? 'ROLE_ADMIN'
-                    : (u.roles || []).includes('ROLE_TPO') ? 'ROLE_TPO'
+                const roles = Array.isArray(u.roles) ? u.roles : [];
+                const emailLower = (u.email || '').toLowerCase().trim();
+                const isOwner = emailLower === OWNER_SUPER_ADMIN_EMAIL;
+                const primaryRole = (isOwner || roles.includes('ROLE_SUPER_ADMIN')) ? 'ROLE_SUPER_ADMIN'
+                    : roles.includes('ROLE_ADMIN') ? 'ROLE_ADMIN'
+                    : roles.includes('ROLE_TPO') ? 'ROLE_TPO'
                     : 'ROLE_STUDENT';
-                const isProtected = (u.email || '').toLowerCase() === 'admin@campusconnect.com';
+                const isTargetAdminOrSuper = primaryRole === 'ROLE_ADMIN' || primaryRole === 'ROLE_SUPER_ADMIN';
+                const canModifyRole = !isOwner && (actorIsSuperAdmin || !isTargetAdminOrSuper);
+                const canDeleteUser = !isOwner && (actorIsSuperAdmin || !isTargetAdminOrSuper);
+
+                const roleOptions = actorIsSuperAdmin
+                    ? `
+                        <option value="ROLE_STUDENT" ${primaryRole === 'ROLE_STUDENT' ? 'selected' : ''}>Student</option>
+                        <option value="ROLE_TPO" ${primaryRole === 'ROLE_TPO' ? 'selected' : ''}>TPO</option>
+                        <option value="ROLE_ADMIN" ${primaryRole === 'ROLE_ADMIN' ? 'selected' : ''}>Admin</option>
+                        <option value="ROLE_SUPER_ADMIN" ${primaryRole === 'ROLE_SUPER_ADMIN' ? 'selected' : ''}>Super Admin</option>
+                      `
+                    : (isTargetAdminOrSuper
+                        ? `<option value="${primaryRole}" selected>${primaryRole === 'ROLE_SUPER_ADMIN' ? 'Super Admin' : 'Admin'}</option>`
+                        : `
+                            <option value="ROLE_STUDENT" ${primaryRole === 'ROLE_STUDENT' ? 'selected' : ''}>Student</option>
+                            <option value="ROLE_TPO" ${primaryRole === 'ROLE_TPO' ? 'selected' : ''}>TPO</option>
+                          `);
 
                 return `
                     <tr class="hover:bg-cs-surface/40 transition-colors">
                         <td class="p-4 pl-6">
-                            <div class="font-bold text-cs-text">${esc(u.fullName || 'User')}</div>
+                            <div class="font-bold text-cs-text flex items-center gap-2">
+                                <span>${esc(u.fullName || 'User')}</span>
+                                ${isOwner ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30">OWNER</span>' : ''}
+                            </div>
                             <div class="text-[11px] text-cs-muted">${esc(u.email)}</div>
                         </td>
                         <td class="p-4 text-cs-muted">
@@ -574,39 +611,47 @@
                         </td>
                         <td class="p-4">${statusBadge(u.accountStatus)}</td>
                         <td class="p-4">
-                            <select onchange="changeUserRole(${u.id}, this.value)" ${isProtected ? 'disabled' : ''} class="py-1.5 px-2.5 rounded-lg text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint cursor-pointer">
-                                <option value="ROLE_STUDENT" ${primaryRole === 'ROLE_STUDENT' ? 'selected' : ''}>Student</option>
-                                <option value="ROLE_TPO" ${primaryRole === 'ROLE_TPO' ? 'selected' : ''}>TPO</option>
-                                <option value="ROLE_ADMIN" ${primaryRole === 'ROLE_ADMIN' ? 'selected' : ''}>Super Admin</option>
+                            <select onchange="changeUserRole(${u.id}, this.value, '${esc(u.email)}')" ${canModifyRole ? '' : 'disabled'} class="py-1.5 px-2.5 rounded-lg text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint ${canModifyRole ? 'cursor-pointer' : 'opacity-60 cursor-not-allowed'}">
+                                ${roleOptions}
                             </select>
                         </td>
                         <td class="p-4 pr-6 text-right">
-                            ${isProtected
-                                ? '<span class="text-[10px] text-cs-faint italic">Protected</span>'
-                                : `<button onclick="deleteUser(${u.id}, '${esc(u.email)}')" class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white font-bold transition-colors">Delete</button>`}
+                            ${isOwner
+                                ? '<span class="text-[10px] text-purple-300 font-semibold italic">Main Owner · Protected</span>'
+                                : (canDeleteUser
+                                    ? `<button onclick="deleteUser(${u.id}, '${esc(u.email)}')" class="px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/30 text-red-400 hover:bg-red-500 hover:text-white font-bold transition-colors">Delete</button>`
+                                    : '<span class="text-[10px] text-cs-faint italic">Super Admin Only</span>')}
                         </td>
                     </tr>
                 `;
             }).join('');
         }
 
-        async function changeUserRole(id, role) {
+        async function changeUserRole(id, role, targetEmail) {
             const res = await fetch(`/api/admin/users/${id}/role`, {
                 method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ role })
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Actor-Email': actorEmail
+                },
+                body: JSON.stringify({ role, actorEmail })
             });
             if (res.ok) {
                 showToast('User role updated');
                 await refreshAll();
             } else {
-                showToast('Failed to update role', 'error');
+                const err = await res.json().catch(() => ({}));
+                showToast(err.error || 'Failed to update role', 'error');
+                await loadUsers();
             }
         }
 
         async function deleteUser(id, email) {
             if (!confirm(`Permanently delete user ${email}?`)) return;
-            const res = await fetch(`/api/admin/users/${id}`, { method: 'DELETE' });
+            const res = await fetch(`/api/admin/users/${id}?actorEmail=${encodeURIComponent(actorEmail)}`, {
+                method: 'DELETE',
+                headers: { 'X-Actor-Email': actorEmail }
+            });
             if (res.ok) {
                 try {
                     const students = JSON.parse(localStorage.getItem('cc_students') || '[]').filter(s => s.email !== email);
@@ -668,8 +713,29 @@
 
         document.addEventListener('DOMContentLoaded', async () => {
             const details = JSON.parse(localStorage.getItem('cc_display_details') || '{}');
-            const role = localStorage.getItem('cc_current_role') || 'Super Admin';
+            const role = localStorage.getItem('cc_current_role') || 'Admin';
+            actorEmail = (details['Email'] || '').toLowerCase().trim();
+            actorIsSuperAdmin = (role === 'Super Admin' || actorEmail === OWNER_SUPER_ADMIN_EMAIL);
+
             const displayName = details['Name'] || role;
+            const badgeEl = document.getElementById('headerRoleBadge');
+            const sidebarLabel = document.getElementById('sidebarConsoleLabel');
+            if (sidebarLabel) {
+                sidebarLabel.textContent = actorIsSuperAdmin ? 'Super Admin Console' : 'Admin Console';
+            }
+            if (badgeEl) {
+                if (actorIsSuperAdmin) {
+                    badgeEl.className = 'hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30';
+                    badgeEl.innerHTML = '<i class="fa-solid fa-crown"></i> Super Admin';
+                } else {
+                    badgeEl.className = 'hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cs-mint/15 text-cs-mint border border-cs-mint/30';
+                    badgeEl.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Admin';
+                }
+            }
+            if (!actorIsSuperAdmin) {
+                const banner = document.getElementById('adminRestrictionBanner');
+                if (banner) banner.classList.remove('hidden');
+            }
 
             document.getElementById('displayName').textContent = displayName.split(' ')[0];
             document.getElementById('welcomeName').textContent = displayName.split(' ')[0];

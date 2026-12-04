@@ -31,6 +31,7 @@ public class DemoDataLoader implements CommandLineRunner {
     public void run(String... args) {
         Role studentRole = roleRepo.findByName("ROLE_STUDENT").orElseGet(() -> roleRepo.save(new Role("ROLE_STUDENT")));
         Role adminRole = roleRepo.findByName("ROLE_ADMIN").orElseGet(() -> roleRepo.save(new Role("ROLE_ADMIN")));
+        Role superAdminRole = roleRepo.findByName("ROLE_SUPER_ADMIN").orElseGet(() -> roleRepo.save(new Role("ROLE_SUPER_ADMIN")));
         Role tpoRole = roleRepo.findByName("ROLE_TPO").orElseGet(() -> roleRepo.save(new Role("ROLE_TPO")));
 
         if (drives.count() == 0) {
@@ -127,13 +128,26 @@ public class DemoDataLoader implements CommandLineRunner {
             User demoAdmin = new User();
             demoAdmin.setEmail("admin@campusconnect.com");
             demoAdmin.setPassword("admin123");
-            demoAdmin.setFullName("Super Admin");
+            demoAdmin.setFullName("Campus Admin");
             demoAdmin.setPhoneNumber("9876543211");
             demoAdmin.setDegree("Administration");
             demoAdmin.setEmailVerified(true);
             demoAdmin.setAccountStatus("APPROVED");
             demoAdmin.setRoles(Set.of(adminRole));
             users.save(demoAdmin);
+        }
+
+        if (users.findByEmail("prathameshajit1509@gmail.com").isEmpty()) {
+            User ownerSuperAdmin = new User();
+            ownerSuperAdmin.setEmail("prathameshajit1509@gmail.com");
+            ownerSuperAdmin.setPassword("DEV_OWNER_MANAGED");
+            ownerSuperAdmin.setFullName("Prathamesh (Owner)");
+            ownerSuperAdmin.setPhoneNumber("9999999999");
+            ownerSuperAdmin.setDegree("Administration");
+            ownerSuperAdmin.setEmailVerified(true);
+            ownerSuperAdmin.setAccountStatus("APPROVED");
+            ownerSuperAdmin.setRoles(Set.of(superAdminRole));
+            users.save(ownerSuperAdmin);
         }
 
         if (applications.count() == 0) {

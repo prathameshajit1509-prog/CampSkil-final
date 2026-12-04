@@ -9,7 +9,7 @@
             window.location.replace('test.html');
         } else if (localStorage.getItem('cc_current_role') === 'TPO') {
             window.location.replace('tpo-dashboard.html');
-        } else if (localStorage.getItem('cc_current_role') === 'Super Admin') {
+        } else if (localStorage.getItem('cc_current_role') === 'Super Admin' || localStorage.getItem('cc_current_role') === 'Admin') {
             window.location.replace('admin-dashboard.html');
         }
     </script>
