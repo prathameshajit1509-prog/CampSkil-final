@@ -2,6 +2,7 @@ package com.campusconnect.service;
 
 import com.campusconnect.model.OtpToken;
 import com.campusconnect.repository.OtpTokenRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
@@ -14,6 +15,9 @@ public class OtpService {
 
     private final OtpTokenRepository otpRepo;
     private final JavaMailSender mailSender;
+
+    @Value("${spring.mail.from:campskil.noreply@gmail.com}")
+    private String mailFrom;
 
     public OtpService(OtpTokenRepository otpRepo, JavaMailSender mailSender) {
         this.otpRepo = otpRepo;
@@ -38,7 +42,7 @@ public class OtpService {
         try {
             MimeMessage message = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom("campskil.noreply@gmail.com", "CampSkil");
+            helper.setFrom(mailFrom, "CampSkil");
             helper.setTo(email);
             helper.setSubject("Your CampSkil Verification Code: " + code);
             helper.setText(buildEmailHtml(code), true); // true = HTML

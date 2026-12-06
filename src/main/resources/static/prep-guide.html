@@ -360,90 +360,106 @@
 
         const prepData = {
             'dsa': {
-                title: 'Top DSA Questions',
+                title: 'Intermediate DSA Questions',
                 count: '5 Questions',
                 questions: [
                     {
-                        q: 'Reverse a Linked List (Iterative & Recursive)',
-                        a: '<strong>Iterative:</strong> Use three pointers (<code>prev</code>, <code>curr</code>, <code>next</code>). Traverse the list, continuously pointing <code>curr.next</code> to <code>prev</code> and shifting all pointers forward.<br><br><strong>Recursive:</strong> Traverse to the end to find the new head. As the recursive calls return, set <code>head.next.next = head</code> and <code>head.next = null</code>.'
+                        q: 'Design an LRU Cache with O(1) get and put operations',
+                        a: '<strong>Core Idea:</strong> Pair a <code>HashMap&lt;Key, Node&gt;</code> for instant lookup with a <strong>Doubly Linked List</strong> (with dummy head &amp; tail sentinels) storing recency order.<br><br><strong>Mechanics:</strong> On <code>get(k)</code>, detach the node and move it right after <code>head</code>. On <code>put(k, v)</code>, update &amp; promote existing nodes; if full, evict <code>tail.prev</code> and delete its key from the map.<br><br><strong>Complexity &amp; Edge Cases:</strong> <code>O(1)</code> time per operation, <code>O(capacity)</code> space. Always delete the evicted node\'s key from the map before freeing it and handle <code>capacity == 0</code> cleanly.'
                     },
                     {
-                        q: 'Two Sum',
-                        a: '<strong>Optimal Approach (O(N) time, O(N) space):</strong> Use a Hash Map. As you iterate through the array, check if <code>target - current_element</code> exists in the map. If it exists, you have found the pair. If not, add the <code>current_element</code> and its index to the map.'
+                        q: 'Sliding Window: Longest Substring Without Repeating Characters / K Distinct',
+                        a: '<strong>Pattern:</strong> Maintain a variable window <code>[left, right]</code> and an array/map storing each character\'s <code>lastSeenIndex</code>.<br><br><strong>Optimal Jump:</strong> Instead of incrementing <code>left</code> one step at a time, jump directly via <code>left = Math.max(left, lastSeen[ch] + 1)</code> whenever a duplicate is found inside the active window.<br><br><strong>Complexity &amp; Follow-up:</strong> <code>O(N)</code> time, <code>O(min(N, charset))</code> space. Taking <code>max</code> with <code>left</code> prevents moving backward past earlier eliminated characters.'
                     },
                     {
-                        q: 'Detect Cycle in a Directed Graph',
-                        a: '<strong>DFS Approach:</strong> Maintain a <code>visited</code> array and a <code>recursion_stack</code> array. If you encounter a node that is already in the <code>recursion_stack</code>, a cycle exists.<br><br><strong>BFS (Kahn\'s Algorithm):</strong> Compute in-degrees of all vertices. Push vertices with 0 in-degree to a queue. Process and reduce in-degrees of neighbors. If the number of processed nodes is less than total nodes, a cycle exists.'
+                        q: 'Binary Search on Answer (Capacity to Ship Packages / Allocate Pages)',
+                        a: '<strong>Recognition Signal:</strong> You must minimize the maximum load (or maximize minimum distance) over contiguous subarrays.<br><br><strong>Approach:</strong> Search space is <code>[max(weights), sum(weights)]</code>. For each candidate <code>mid</code>, run a linear greedy pass counting required days/partitions. If <code>days &lt;= target</code>, save <code>ans = mid</code> and tighten <code>high = mid - 1</code>.<br><br><strong>Complexity &amp; Pitfall:</strong> <code>O(N log(sum - max))</code> time, <code>O(1)</code> space. Never initialize <code>low = 0</code>; no partition can be smaller than the heaviest single item.'
                     },
                     {
-                        q: 'Valid Parentheses',
-                        a: '<strong>Approach:</strong> Use a Stack. Iterate through the string. When encountering an opening bracket, push it to the stack. When encountering a closing bracket, pop the top of the stack and check if it matches the corresponding opening bracket. If the stack is empty at the end, it is valid.'
+                        q: 'Course Schedule II: Cycle Detection & Topological Ordering',
+                        a: '<strong>Kahn\'s Algorithm (BFS):</strong> Build adjacency list and <code>inDegree[]</code> array. Push all zero in-degree vertices into a queue, pop each node, decrement neighbor in-degrees, and enqueue neighbors hitting 0. If output size &lt; <code>V</code>, a cycle exists.<br><br><strong>DFS Alternative:</strong> Use 3 states (<code>0 = unvisited</code>, <code>1 = visiting on current stack</code>, <code>2 = done</code>); hitting state <code>1</code> signals a back-edge cycle.<br><br><strong>Complexity:</strong> <code>O(V + E)</code> time and space. Useful for build pipelines, task schedulers, and prerequisite resolvers.'
                     },
                     {
-                        q: 'Merge Intervals',
-                        a: '<strong>Approach (O(N log N) time):</strong> First, sort the intervals based on their start times. Then, iterate through the sorted intervals. If the current interval overlaps with the last merged interval, update the end time of the last merged interval. Otherwise, add the current interval to the merged list.'
+                        q: 'Merge Overlapping Intervals & Minimum Meeting Rooms (Min-Heap)',
+                        a: '<strong>Merge Intervals:</strong> Sort by <code>start</code> ascending. Compare <code>curr[0] &lt;= prevMerged[1]</code>; if overlapping, extend <code>prevMerged[1] = Math.max(prevMerged[1], curr[1])</code>.<br><br><strong>Meeting Rooms Follow-up:</strong> Sort meetings by start time and keep a <strong>Min-Heap of end times</strong>. If <code>currStart &gt;= heap.peek()</code>, reuse that room (<code>heap.poll()</code>); always push <code>currEnd</code>. Heap size equals peak concurrent rooms.<br><br><strong>Complexity:</strong> <code>O(N log N)</code> time, <code>O(N)</code> space.'
                     }
                 ]
             },
             'system_design': {
-                title: 'Top System Design Questions',
-                count: '4 Questions',
+                title: 'Intermediate System Design Questions',
+                count: '5 Questions',
                 questions: [
                     {
-                        q: 'Design a URL Shortener (TinyURL)',
-                        a: '<strong>Key Components:</strong> Use Base62 encoding to generate a short hash. Store the mappings (short URL -> long URL) in a NoSQL database (like DynamoDB or Cassandra) for high scalability. Implement a distributed cache (like Redis) for fast redirection of frequent requests.'
+                        q: 'Design a Scalable URL Shortener (Base62, Caching & Hot Keys)',
+                        a: '<strong>ID Strategy:</strong> Use an auto-increment / distributed Snowflake counter or hashed UUID converted to <strong>Base62</strong> (<code>[0-9a-zA-Z]</code>; 7 chars = ~3.5 trillion unique links) instead of random retries under load.<br><br><strong>Read/Write Path:</strong> Reads dominate 100:1. Put a <strong>Cache-Aside Redis layer</strong> (TTL + LRU) in front of the primary DB returning HTTP <code>301</code> (browser-cached) or <code>302</code> (if analytics tracking per click is needed).<br><br><strong>Trade-offs:</strong> Sharding by short-code hash avoids hot-partition write bottlenecks; Bloom filters stop cache penetration on non-existent keys.'
                     },
                     {
-                        q: 'Explain the CAP Theorem',
-                        a: 'The CAP Theorem states that a distributed data store can only guarantee two out of the following three properties simultaneously:<br><br><strong>Consistency:</strong> Every read receives the most recent write or an error.<br><strong>Availability:</strong> Every request receives a non-error response.<br><strong>Partition Tolerance:</strong> The system continues to operate despite network partitions.'
+                        q: 'Design a Distributed Rate Limiter (Token Bucket vs Sliding Window)',
+                        a: '<strong>Algorithms:</strong> <strong>Token Bucket</strong> allows short bursts up to bucket capacity while refilling at steady rate; <strong>Sliding Window Counter</strong> blends fixed-bucket counts to eliminate boundary spikes at a fraction of Sliding Window Log\'s memory.<br><br><strong>Atomicity in Redis:</strong> Implement check-and-decrement inside an atomic <strong>Redis Lua script</strong> (or single-threaded Redis pipeline) so concurrent threads never read stale counters.<br><br><strong>Deployment Edge Case:</strong> Rate-limit by <code>userId</code> / token rather than raw IP on college/corporate NAT networks so legitimate users aren\'t locked out together; return <code>429 Too Many Requests</code> + <code>Retry-After</code>.'
                     },
                     {
-                        q: 'Design a Rate Limiter',
-                        a: '<strong>Algorithms:</strong><br>- <strong>Token Bucket:</strong> Add tokens at a fixed rate; requests consume tokens. Good for bursts.<br>- <strong>Sliding Window Log:</strong> Keep timestamps in a cache like Redis (Sorted Sets). High accuracy but higher memory usage.<br>- <strong>Sliding Window Counter:</strong> Hybrid approach using fixed windows and weighted counts.'
+                        q: 'Prevent Double-Submit Race Conditions & Lost Updates in Payment / Drive APIs',
+                        a: '<strong>Client Retries:</strong> Require an <strong>Idempotency-Key</strong> header generated per user action; store the key + response in DB/Redis so network retries return the original result safely.<br><br><strong>Database Concurrency:</strong> Enforce composite <code>UNIQUE(drive_id, student_email)</code> constraints at the DB layer, or use <strong>Optimistic Locking</strong> (<code>@Version</code> column / conditional <code>UPDATE ... WHERE version = ?</code>) instead of coarse table locks.<br><br><strong>Why UI Disable Alone Fails:</strong> Browser validation can be bypassed or raced across two open tabs — concurrency guarantees must live at the persistence layer.'
                     },
                     {
-                        q: 'Load Balancer vs. Reverse Proxy',
-                        a: '<strong>Load Balancer:</strong> Distributes incoming network traffic across multiple backend servers to prevent overload and ensure high availability.<br><br><strong>Reverse Proxy:</strong> Sits in front of servers, forwarding client requests to those servers. Often handles SSL termination, caching, compression, and enhanced security.'
+                        q: 'CAP Theorem, Replication Lag & Eventual Consistency Trade-offs',
+                        a: '<strong>Under Network Partition (P):</strong> Distributed stores must choose between <strong>CP</strong> (reject/block stale writes until quorum confirms — e.g. Banking/Seat Inventory) and <strong>AP</strong> (stay writable and reconcile later — e.g. Social feeds/Analytics).<br><br><strong>Read-After-Write Consistency:</strong> With primary-replica replication, reading immediately after updating profile settings can hit a lagging replica. Route a user\'s reads to the primary for a short window after their write, or attach a monotonic write timestamp.<br><br><strong>Interview Tip:</strong> Never say "CAP is choose any 2 anytime" — partitions happen inevitably, so the real trade-off is latency vs consistency during failure.'
+                    },
+                    {
+                        q: 'Load Balancer, Reverse Proxy & Consistent Hashing Mechanics',
+                        a: '<strong>Roles:</strong> A <strong>Reverse Proxy</strong> terminates TLS, compresses responses, serves static assets, and hides backend topology; a <strong>Load Balancer</strong> distributes traffic via Round-Robin, Least-Connections, or Health-Check aware routing.<br><br><strong>Consistent Hashing:</strong> Maps servers and cache keys onto a <code>0..2^32-1</code> ring with <strong>virtual nodes</strong>. When one cache node crashes or scales out, only ~<code>1/N</code> keys remap instead of invalidating the entire cluster.<br><br><strong>High Availability:</strong> Active-passive failover with Keepalived / multi-AZ managed LBs prevents the load balancer itself from becoming a single point of failure.'
                     }
                 ]
             },
             'core_cs': {
-                title: 'Top Core CS Questions',
-                count: '4 Questions',
+                title: 'Intermediate Core CS Questions',
+                count: '5 Questions',
                 questions: [
                     {
-                        q: 'Process vs. Thread',
-                        a: '<strong>Process:</strong> An independent executing program with its own memory space and system resources. Context switching is heavier.<br><br><strong>Thread:</strong> A lightweight unit of execution within a process. Multiple threads share the same memory space, making communication easier but requiring synchronization (locks/mutexes).'
+                        q: 'Process vs Thread, Context Switching & Deadlock Prevention',
+                        a: '<strong>Memory & Scheduling:</strong> Processes have isolated virtual address spaces (requiring IPC like pipes/sockets and expensive TLB flushes on switch); threads share heap and file descriptors within a process, reducing switch cost at the risk of race conditions.<br><br><strong>Deadlock (4 Coffman Conditions):</strong> Mutual Exclusion, Hold &amp; Wait, No Preemption, Circular Wait.<br><br><strong>Practical Prevention:</strong> Enforce strict global <strong>lock ordering</strong> (breaks Circular Wait) or non-blocking <code>tryLock(timeout)</code> with backoff, and keep synchronized critical sections strictly short.'
                     },
                     {
-                        q: 'ACID Properties',
-                        a: 'Relational databases guarantee:<br><strong>Atomicity:</strong> Transactions are all-or-nothing.<br><strong>Consistency:</strong> Transactions take the database from one valid state to another.<br><strong>Isolation:</strong> Concurrent transactions do not interfere with each other.<br><strong>Durability:</strong> Once committed, data is saved permanently, even in crashes.'
+                        q: 'B-Tree Indexing, Composite Index Order & Slow Query Debugging',
+                        a: '<strong>How B+Tree Indexes Work:</strong> Balanced multi-way search tree keeping sorted keys and row pointers in leaf nodes, cutting lookups from <code>O(N)</code> sequential scans to <code>O(log N)</code> disk reads.<br><br><strong>Composite Index Leftmost Rule:</strong> An index on <code>(branch, cgpa)</code> accelerates queries filtering <code>branch</code> alone or <code>branch AND cgpa</code>, but <em>not</em> <code>cgpa</code> alone. Put high-selectivity equality columns before range predicates.<br><br><strong>Write Trade-off:</strong> Every extra index forces B+Tree updates on <code>INSERT</code>/<code>UPDATE</code>/<code>DELETE</code>. Always inspect <code>EXPLAIN ANALYZE</code> to verify index usage vs full scan.'
                     },
                     {
-                        q: 'TCP vs. UDP',
-                        a: '<strong>TCP (Transmission Control Protocol):</strong> Connection-oriented, reliable, orders packets, and has flow/congestion control. Used for Web (HTTP), Email (SMTP).<br><br><strong>UDP (User Datagram Protocol):</strong> Connectionless, unreliable (fire-and-forget), no ordering or flow control, but very fast. Used for streaming, gaming, VoIP.'
+                        q: 'ACID Isolation Levels & MVCC (Dirty, Non-Repeatable & Phantom Reads)',
+                        a: '<strong>Three Anomalies:</strong> <em>Dirty Read</em> (reading uncommitted rollbackable data), <em>Non-Repeatable Read</em> (same row gives different values inside one transaction), <em>Phantom Read</em> (re-running a range query returns newly inserted rows).<br><br><strong>Isolation Spectrum:</strong> <code>Read Committed</code> blocks dirty reads (Postgres/Oracle default); <code>Repeatable Read</code> freezes a snapshot (MySQL InnoDB default via MVCC + Next-Key Gap Locks); <code>Serializable</code> guarantees strict equivalence at lock/retry cost.<br><br><strong>MVCC Advantage:</strong> Readers read versioned snapshots without blocking concurrent writers.'
                     },
                     {
-                        q: 'Browser Network Flow (What happens when you type google.com?)',
-                        a: '1. <strong>DNS Resolution:</strong> Browser checks cache, then asks OS/DNS servers for the IP address.<br>2. <strong>TCP Connection:</strong> 3-way handshake (SYN, SYN-ACK, ACK).<br>3. <strong>TLS Handshake:</strong> Secures the connection (HTTPS).<br>4. <strong>HTTP Request/Response:</strong> Browser requests data, server responds with HTML.<br>5. <strong>Rendering:</strong> Browser parses HTML, fetches CSS/JS, and renders the DOM.'
+                        q: 'Virtual Memory, Paging, Page Faults & TLB Cache Misses',
+                        a: '<strong>Why Virtual Memory Exists:</strong> Isolates process memory, allows programs larger than physical RAM, and simplifies contiguous heap allocation over fragmented physical frames.<br><br><strong>Address Translation:</strong> CPU splits virtual address into VPN + offset -> checks <strong>TLB</strong> (fast hardware associative cache). On a TLB miss, the MMU walks multi-level page tables.<br><br><strong>Thrashing:</strong> When working sets exceed physical RAM, constant <em>major page faults</em> trigger disk swap I/O and CPU utilization collapses.'
+                    },
+                    {
+                        q: 'End-to-End HTTPS Request Flow & Connection Reuse Optimization',
+                        a: '<strong>Step-by-Step:</strong> 1) Browser checks local/OS DNS cache -> recursive DNS resolver. 2) TCP 3-way handshake (<code>SYN</code>, <code>SYN-ACK</code>, <code>ACK</code>). 3) TLS 1.3 handshake (verifies X.509 cert chain &amp; exchanges ephemeral ECDHE session key in 1 RTT). 4) HTTP request -> Server response -> DOM/CSSOM/Render tree.<br><br><strong>Latency Optimizations:</strong> Reuse connections with HTTP Keep-Alive, multiplex parallel streams over a single TCP connection in HTTP/2, and avoid round-trip redirect chains.'
                     }
                 ]
             },
             'hr': {
-                title: 'Top HR & Behavioral Questions',
-                count: '3 Questions',
+                title: 'Intermediate HR & Behavioral Questions',
+                count: '5 Questions',
                 questions: [
                     {
-                        q: 'Tell me about a challenging project you worked on.',
-                        a: '<strong>Answer strategy:</strong> Don\'t just describe what the team did; highlight your <em>specific contributions</em>. Discuss the technical challenges you overcame, the technologies you mastered, and the measurable impact (e.g., improved performance by X%, or delivered Y weeks early).'
+                        q: 'Describe a critical trade-off you made under a tight deadline.',
+                        a: '<strong>What Interviewers Look For:</strong> Engineering prioritization rather than blind overtime or cutting quality silently.<br><br><strong>STAR Blueprint:</strong> State the hard constraint (deadline/API outage), list two options you weighed, explain <em>why</em> you shipped the minimal reliable scope first while logging technical debt, and quantify the outcome (delivered on time with zero regressions).'
                     },
                     {
-                        q: 'Tell me about a time you failed.',
-                        a: '<strong>Answer strategy:</strong> Own the mistake completely without shifting blame. The most important part is the resolution: focus heavily on what you learned, how you adapted your processes, and how you ensured the mistake never happened again.'
+                        q: 'Tell me about a technical disagreement with a teammate and how you resolved it.',
+                        a: '<strong>Winning Framing:</strong> Keep it collaborative and evidence-driven — never personal.<br><br><strong>Structure:</strong> Summarize both approaches fairly, explain the objective criteria you tested (latency benchmark, schema simplicity, maintainability, or quick prototype), acknowledge what worked from their view, and share how the final team decision performed.'
                     },
                     {
-                        q: 'Why do you want to work at this company?',
-                        a: '<strong>Answer strategy:</strong> Do your research. Reference their specific tech stack, recent product launches, or engineering blogs. Align their mission and culture with your own long-term career goals.'
+                        q: 'Walk through a tough production bug or failed approach you owned.',
+                        a: '<strong>Key Signal:</strong> Accountability plus systemic prevention.<br><br><strong>Structure:</strong> Own the mistake upfront in one sentence (e.g., missed edge case or unindexed query), trace how you isolated the root cause via logs/repro steps, explain the fix, and highlight the safeguard you added afterward (input validation, test case, or alert) so it cannot recur.'
+                    },
+                    {
+                        q: 'Explain a complex technical component of your flagship project to a non-technical stakeholder.',
+                        a: '<strong>Communication Test:</strong> Recruiter checks whether you can translate architecture into business/user value without jargon.<br><br><strong>Strategy:</strong> Lead with the user problem solved (1 sentence), use a clear real-world analogy for the mechanism (e.g., indexing like a textbook index vs reading every page), and close with measurable speed/reliability impact.'
+                    },
+                    {
+                        q: 'Why this company and role — and what do you want to master in Year 1?',
+                        a: '<strong>Preparation Checklist:</strong> Connect two genuine elements — e.g. the company\'s backend/data scale or specific engineering product challenge — directly to projects/skills already on your resume.<br><br><strong>Close Strong:</strong> Mention one area you contribute on Day 1 (clean APIs, debugging, tests) and one engineering skill you want to deepen under senior mentorship (distributed reliability, observability, or system design).'
                     }
                 ]
             }

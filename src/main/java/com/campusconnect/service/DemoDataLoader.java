@@ -2,7 +2,9 @@ package com.campusconnect.service;
 
 import com.campusconnect.model.*;
 import com.campusconnect.repository.*;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -16,15 +18,24 @@ public class DemoDataLoader implements CommandLineRunner {
     private final RoleRepository roleRepo;
     private final DriveApplicationRepository applications;
     private final TpoNoticeRepository notices;
+    private final PasswordEncoder passwordEncoder;
+
+    @Value("${campskil.seed-demo:true}")
+    private boolean seedDemo;
+
+    @Value("${campskil.owner.password:}")
+    private String configuredOwnerPassword;
 
     public DemoDataLoader(DriveRepository d, JobRoleRepository r, UserRepository u, RoleRepository roleRepo,
-                          DriveApplicationRepository applications, TpoNoticeRepository notices) {
+                          DriveApplicationRepository applications, TpoNoticeRepository notices,
+                          PasswordEncoder passwordEncoder) {
         this.drives = d;
         this.roles = r;
         this.users = u;
         this.roleRepo = roleRepo;
         this.applications = applications;
         this.notices = notices;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @Override
@@ -33,6 +44,39 @@ public class DemoDataLoader implements CommandLineRunner {
         Role adminRole = roleRepo.findByName("ROLE_ADMIN").orElseGet(() -> roleRepo.save(new Role("ROLE_ADMIN")));
         Role superAdminRole = roleRepo.findByName("ROLE_SUPER_ADMIN").orElseGet(() -> roleRepo.save(new Role("ROLE_SUPER_ADMIN")));
         Role tpoRole = roleRepo.findByName("ROLE_TPO").orElseGet(() -> roleRepo.save(new Role("ROLE_TPO")));
+
+        if (roles.count() == 0) {
+            JobRole a = new JobRole();
+            a.setRoleTitle("Software Developer");
+            a.setSkills(Set.of(new Skill("Java", "Technical"), new Skill("Data Structures", "Technical"), new Skill("SQL", "Technical"), new Skill("Communication", "Soft skill")));
+            roles.save(a);
+
+            JobRole b = new JobRole();
+            b.setRoleTitle("Data Analyst");
+            b.setSkills(Set.of(new Skill("SQL", "Technical"), new Skill("Excel", "Technical"), new Skill("Statistics", "Technical"), new Skill("Communication", "Soft skill")));
+            roles.save(b);
+        }
+
+        if (users.findByEmail("prathameshajit1509@gmail.com").isEmpty()) {
+            User ownerSuperAdmin = new User();
+            ownerSuperAdmin.setEmail("prathameshajit1509@gmail.com");
+            if (configuredOwnerPassword != null && !configuredOwnerPassword.isBlank()) {
+                ownerSuperAdmin.setPassword(passwordEncoder.encode(configuredOwnerPassword.trim()));
+            } else {
+                ownerSuperAdmin.setPassword("DEV_OWNER_MANAGED");
+            }
+            ownerSuperAdmin.setFullName("Prathamesh (Owner)");
+            ownerSuperAdmin.setPhoneNumber("9999999999");
+            ownerSuperAdmin.setDegree("Administration");
+            ownerSuperAdmin.setEmailVerified(true);
+            ownerSuperAdmin.setAccountStatus("APPROVED");
+            ownerSuperAdmin.setRoles(Set.of(superAdminRole));
+            users.save(ownerSuperAdmin);
+        }
+
+        if (!seedDemo) {
+            return;
+        }
 
         if (drives.count() == 0) {
             OnCampusDrive a = new OnCampusDrive();
@@ -78,22 +122,10 @@ public class DemoDataLoader implements CommandLineRunner {
             drives.save(c);
         }
 
-        if (roles.count() == 0) {
-            JobRole a = new JobRole();
-            a.setRoleTitle("Software Developer");
-            a.setSkills(Set.of(new Skill("Java", "Technical"), new Skill("Data Structures", "Technical"), new Skill("SQL", "Technical"), new Skill("Communication", "Soft skill")));
-            roles.save(a);
-
-            JobRole b = new JobRole();
-            b.setRoleTitle("Data Analyst");
-            b.setSkills(Set.of(new Skill("SQL", "Technical"), new Skill("Excel", "Technical"), new Skill("Statistics", "Technical"), new Skill("Communication", "Soft skill")));
-            roles.save(b);
-        }
-
         if (users.findByEmail("student@campusconnect.com").isEmpty()) {
             User demoStudent = new User();
             demoStudent.setEmail("student@campusconnect.com");
-            demoStudent.setPassword("password123");
+            demoStudent.setPassword(passwordEncoder.encode("password123"));
             demoStudent.setFullName("Demo Student");
             demoStudent.setPhoneNumber("9876543210");
             demoStudent.setDegree("B.Tech");
@@ -112,7 +144,7 @@ public class DemoDataLoader implements CommandLineRunner {
         if (users.findByEmail("tpo@campskil.com").isEmpty()) {
             User demoTpo = new User();
             demoTpo.setEmail("tpo@campskil.com");
-            demoTpo.setPassword("tpo123");
+            demoTpo.setPassword(passwordEncoder.encode("tpo123"));
             demoTpo.setFullName("Training & Placement Officer");
             demoTpo.setPhoneNumber("9876543212");
             demoTpo.setDegree("Placement Cell");
@@ -127,7 +159,7 @@ public class DemoDataLoader implements CommandLineRunner {
         if (users.findByEmail("admin@campusconnect.com").isEmpty()) {
             User demoAdmin = new User();
             demoAdmin.setEmail("admin@campusconnect.com");
-            demoAdmin.setPassword("admin123");
+            demoAdmin.setPassword(passwordEncoder.encode("admin123"));
             demoAdmin.setFullName("Campus Admin");
             demoAdmin.setPhoneNumber("9876543211");
             demoAdmin.setDegree("Administration");
@@ -135,19 +167,6 @@ public class DemoDataLoader implements CommandLineRunner {
             demoAdmin.setAccountStatus("APPROVED");
             demoAdmin.setRoles(Set.of(adminRole));
             users.save(demoAdmin);
-        }
-
-        if (users.findByEmail("prathameshajit1509@gmail.com").isEmpty()) {
-            User ownerSuperAdmin = new User();
-            ownerSuperAdmin.setEmail("prathameshajit1509@gmail.com");
-            ownerSuperAdmin.setPassword("DEV_OWNER_MANAGED");
-            ownerSuperAdmin.setFullName("Prathamesh (Owner)");
-            ownerSuperAdmin.setPhoneNumber("9999999999");
-            ownerSuperAdmin.setDegree("Administration");
-            ownerSuperAdmin.setEmailVerified(true);
-            ownerSuperAdmin.setAccountStatus("APPROVED");
-            ownerSuperAdmin.setRoles(Set.of(superAdminRole));
-            users.save(ownerSuperAdmin);
         }
 
         if (applications.count() == 0) {

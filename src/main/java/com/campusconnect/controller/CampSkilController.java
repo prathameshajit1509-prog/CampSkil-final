@@ -7,6 +7,7 @@ import com.campusconnect.service.PdfGeneratorService;
 import com.campusconnect.service.PrepGuideService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.*;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,11 +34,13 @@ public class CampSkilController {
     private final TpoNoticeRepository notices;
     private final StudentDocumentRepository documents;
     private final PrepGuideService prepGuide;
+    private final PasswordEncoder passwordEncoder;
 
     public CampSkilController(DriveRepository d, JobRoleRepository r, PdfGeneratorService p,
                               UserRepository u, RoleRepository roleRepo, OtpService otpService,
                               DriveApplicationRepository applications, TpoNoticeRepository notices,
-                              StudentDocumentRepository documents, PrepGuideService prepGuide) {
+                              StudentDocumentRepository documents, PrepGuideService prepGuide,
+                              PasswordEncoder passwordEncoder) {
         this.drives = d;
         this.roles = r;
         this.pdf = p;
@@ -48,6 +51,7 @@ public class CampSkilController {
         this.notices = notices;
         this.documents = documents;
         this.prepGuide = prepGuide;
+        this.passwordEncoder = passwordEncoder;
     }
 
     @GetMapping("/health")
@@ -128,14 +132,37 @@ public class CampSkilController {
         }
         User owner = opt.get();
         if ("DEV_OWNER_MANAGED".equals(owner.getPassword())) {
-            owner.setPassword(password);
+            owner.setPassword(passwordEncoder.encode(password));
             users.save(owner);
             return ResponseEntity.ok(Map.of("message", "Owner developer password initialized"));
         }
-        if (!password.equals(owner.getPassword())) {
+        if (!verifyAndUpgradePassword(owner, password)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Incorrect Developer Password!"));
         }
         return ResponseEntity.ok(Map.of("message", "Owner verified"));
+    }
+
+    private boolean isBcryptHash(String stored) {
+        return stored != null && (stored.startsWith("$2a$") || stored.startsWith("$2b$") || stored.startsWith("$2y$"));
+    }
+
+    private boolean verifyAndUpgradePassword(User u, String rawPassword) {
+        if (u == null || rawPassword == null || rawPassword.isBlank()) return false;
+        String stored = u.getPassword();
+        if (stored == null || stored.isBlank()
+                || "OAUTH_GOOGLE_USER".equals(stored)
+                || "DEV_OWNER_MANAGED".equals(stored)) {
+            return false;
+        }
+        if (isBcryptHash(stored)) {
+            return passwordEncoder.matches(rawPassword, stored);
+        }
+        if (rawPassword.equals(stored)) {
+            u.setPassword(passwordEncoder.encode(rawPassword));
+            users.save(u);
+            return true;
+        }
+        return false;
     }
 
     private String asNullableString(Object val) {
@@ -171,7 +198,26 @@ public class CampSkilController {
             return isOwnerViewer(clean, ownerToken);
         }
         return users.findByEmail(clean)
+            .filter(u -> "APPROVED".equalsIgnoreCase(u.getAccountStatus()))
             .map(u -> u.getRoles().stream().anyMatch(r -> "ROLE_SUPER_ADMIN".equals(r.getName())))
+            .orElse(false);
+    }
+
+    private boolean isAdminOrOwnerActor(String actorEmail, String ownerToken) {
+        if (isOwnerViewer(actorEmail, ownerToken)) return true;
+        if (actorEmail == null || actorEmail.isBlank() || isOwnerEmail(actorEmail)) return false;
+        return users.findByEmail(actorEmail.toLowerCase().trim())
+            .filter(u -> "APPROVED".equalsIgnoreCase(u.getAccountStatus()))
+            .map(this::hasPrivilegedAdminRole)
+            .orElse(false);
+    }
+
+    private boolean isTpoOrOwnerActor(String actorEmail, String ownerToken) {
+        if (isOwnerViewer(actorEmail, ownerToken)) return true;
+        if (actorEmail == null || actorEmail.isBlank() || isOwnerEmail(actorEmail)) return false;
+        return users.findByEmail(actorEmail.toLowerCase().trim())
+            .filter(u -> "APPROVED".equalsIgnoreCase(u.getAccountStatus()))
+            .map(u -> u.getRoles().stream().anyMatch(r -> "ROLE_TPO".equals(r.getName())))
             .orElse(false);
     }
 
@@ -218,9 +264,14 @@ public class CampSkilController {
             return ResponseEntity.badRequest().body(Map.of("error", "Valid phone number is required"));
         }
 
+        String rawPass = asNullableString(payload.get("password"));
+        if (rawPass == null || rawPass.length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Password must be at least 6 characters"));
+        }
+
         User u = new User();
         u.setEmail(email);
-        u.setPassword(Optional.ofNullable(asNullableString(payload.get("password"))).orElse(""));
+        u.setPassword(passwordEncoder.encode(rawPass));
         u.setFullName(asNullableString(payload.containsKey("name") ? payload.get("name") : payload.get("fullName")));
         u.setPhoneNumber(phone);
         u.setBranch(asNullableString(payload.containsKey("dept") ? payload.get("dept") : payload.get("branch")));
@@ -267,9 +318,14 @@ public class CampSkilController {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "This College UID is already registered"));
         }
 
+        String rawPass = asNullableString(payload.get("password"));
+        if (rawPass == null || rawPass.length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Password must be at least 6 characters"));
+        }
+
         User u = new User();
         u.setEmail(email);
-        u.setPassword(payload.getOrDefault("password", ""));
+        u.setPassword(passwordEncoder.encode(rawPass));
         u.setFullName(payload.getOrDefault("name", "TPO Officer"));
         u.setCollegeUid(trimmedUid);
         u.setDegree("Placement Cell");
@@ -297,7 +353,7 @@ public class CampSkilController {
             return ResponseEntity.badRequest().body(Map.of("error", "Email and password are required"));
         }
         Optional<User> opt = users.findByEmail(email.toLowerCase().trim());
-        if (opt.isEmpty() || !password.equals(opt.get().getPassword())) {
+        if (opt.isEmpty() || !verifyAndUpgradePassword(opt.get(), password)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Invalid email or password"));
         }
         User u = opt.get();
@@ -383,7 +439,7 @@ public class CampSkilController {
         Optional<User> opt = users.findByEmail(email);
         if (opt.isPresent()) {
             User u = opt.get();
-            if (!"OAUTH_GOOGLE_USER".equals(u.getPassword()) && !password.equals(u.getPassword())) {
+            if (!"OAUTH_GOOGLE_USER".equals(u.getPassword()) && !verifyAndUpgradePassword(u, password)) {
                 return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Incorrect password"));
             }
         }
@@ -589,7 +645,13 @@ public class CampSkilController {
     }
 
     @PostMapping("/drives")
-    public ResponseEntity<OnCampusDrive> createDrive(@RequestBody OnCampusDrive d) {
+    public ResponseEntity<?> createDrive(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @RequestBody OnCampusDrive d) {
+        if (!isTpoOrOwnerActor(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only approved TPOs can post campus drives."));
+        }
         if (d.getDriveStatus() == null || d.getDriveStatus().isBlank()) {
             d.setDriveStatus("OPEN");
         }
@@ -597,7 +659,14 @@ public class CampSkilController {
     }
 
     @PutMapping("/drives/{id}")
-    public ResponseEntity<?> updateDrive(@PathVariable Long id, @RequestBody OnCampusDrive updated) {
+    public ResponseEntity<?> updateDrive(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @PathVariable Long id,
+            @RequestBody OnCampusDrive updated) {
+        if (!isTpoOrOwnerActor(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only approved TPOs can modify campus drives."));
+        }
         Optional<OnCampusDrive> opt = drives.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
 
@@ -619,7 +688,13 @@ public class CampSkilController {
 
     @Transactional
     @DeleteMapping("/drives/{id}")
-    public ResponseEntity<?> deleteDrive(@PathVariable Long id) {
+    public ResponseEntity<?> deleteDrive(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @PathVariable Long id) {
+        if (!isTpoOrOwnerActor(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only approved TPOs can delete campus drives."));
+        }
         if (!drives.existsById(id)) return ResponseEntity.notFound().build();
         applications.deleteAllByDriveId(id);
         drives.deleteById(id);
@@ -703,6 +778,9 @@ public class CampSkilController {
             @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
             @PathVariable Long id,
             @RequestBody Map<String, String> payload) {
+        if (!isTpoOrOwnerActor(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only approved TPOs can update applicant statuses."));
+        }
         Optional<DriveApplication> opt = applications.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
         DriveApplication app = opt.get();
@@ -740,7 +818,13 @@ public class CampSkilController {
     }
 
     @PostMapping("/notices")
-    public ResponseEntity<?> createNotice(@RequestBody Map<String, String> payload) {
+    public ResponseEntity<?> createNotice(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @RequestBody Map<String, String> payload) {
+        if (!isTpoOrOwnerActor(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only approved TPOs can broadcast notices."));
+        }
         String title = payload.get("title");
         String message = payload.get("message");
         if (title == null || title.isBlank() || message == null || message.isBlank()) {
@@ -757,7 +841,13 @@ public class CampSkilController {
     }
 
     @DeleteMapping("/notices/{id}")
-    public ResponseEntity<?> deleteNotice(@PathVariable Long id) {
+    public ResponseEntity<?> deleteNotice(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @PathVariable Long id) {
+        if (!isTpoOrOwnerActor(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Only approved TPOs can delete notices."));
+        }
         if (!notices.existsById(id)) return ResponseEntity.notFound().build();
         notices.deleteById(id);
         return ResponseEntity.ok(Map.of("message", "Notice deleted"));
@@ -843,6 +933,9 @@ public class CampSkilController {
             @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
             @PathVariable Long id,
             @RequestBody Map<String, String> payload) {
+        if (!isAdminOrOwnerActor(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Admin access required."));
+        }
         Optional<User> opt = users.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
 
@@ -874,10 +967,13 @@ public class CampSkilController {
             @RequestHeader(value = "X-Actor-Email", required = false) String actorHeader,
             @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
             @RequestBody Map<String, String> payload) {
+        String actorEmail = actorHeader != null && !actorHeader.isBlank() ? actorHeader : payload.get("actorEmail");
+        if (!isAdminOrOwnerActor(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Admin access required."));
+        }
         Optional<User> opt = users.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
 
-        String actorEmail = actorHeader != null && !actorHeader.isBlank() ? actorHeader : payload.get("actorEmail");
         User targetUser = opt.get();
         if (isProtectedOwner(targetUser)) {
             if (!isOwnerViewer(actorEmail, ownerToken)) return ResponseEntity.notFound().build();
@@ -916,10 +1012,13 @@ public class CampSkilController {
             @RequestHeader(value = "X-Actor-Email", required = false) String actorHeader,
             @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
             @RequestParam(value = "actorEmail", required = false) String actorParam) {
+        String actorEmail = actorHeader != null && !actorHeader.isBlank() ? actorHeader : actorParam;
+        if (!isAdminOrOwnerActor(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Admin access required."));
+        }
         Optional<User> opt = users.findById(id);
         if (opt.isEmpty()) return ResponseEntity.notFound().build();
 
-        String actorEmail = actorHeader != null && !actorHeader.isBlank() ? actorHeader : actorParam;
         User targetUser = opt.get();
         if (isProtectedOwner(targetUser)) {
             if (!isOwnerViewer(actorEmail, ownerToken)) return ResponseEntity.notFound().build();
@@ -951,7 +1050,13 @@ public class CampSkilController {
     }
 
     @PostMapping("/admin/skills/roles")
-    public ResponseEntity<JobRole> createRole(@RequestBody JobRole role) {
+    public ResponseEntity<?> createRole(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @RequestBody JobRole role) {
+        if (!isAdminOrOwnerActor(actorEmail, ownerToken)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Admin access required."));
+        }
         return ResponseEntity.status(201).body(roles.save(role));
     }
 
