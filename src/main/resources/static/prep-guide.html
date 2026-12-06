@@ -116,12 +116,7 @@
         
         <!-- Header -->
         <header class="h-20 bg-cs-bg border-b border-cs-border flex items-center justify-between px-6 lg:px-8 shrink-0 z-30 transition-colors duration-300">
-            <div class="flex items-center gap-3">
-                <h1 class="font-poppins font-bold text-xl text-cs-text tracking-tight">Interview Prep Guide</h1>
-                <span id="aiEngineBadge" class="hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cs-surface text-cs-muted border border-cs-border">
-                    Loading Engine
-                </span>
-            </div>
+            <h1 class="font-poppins font-bold text-xl text-cs-text tracking-tight">Interview Prep Guide</h1>
             <div class="flex items-center gap-5">
                 <button onclick="toggleTheme()" class="w-10 h-10 rounded-full bg-cs-surface border border-cs-border flex items-center justify-center text-cs-muted hover:text-cs-mint transition-colors">
                     <i class="fa-solid fa-moon dark:hidden"></i>
@@ -620,7 +615,6 @@
                 chatHistory.push({ role: 'assistant', text: data.reply || 'No response generated.', mode: data.mode || activeMode });
                 saveChatHistory();
                 renderChat();
-                updateEngineBadge(data.provider);
                 if (Array.isArray(data.suggestions) && data.suggestions.length) {
                     renderStarterChips(data.suggestions);
                 }
@@ -633,26 +627,12 @@
             }
         }
 
-        function updateEngineBadge(provider) {
-            const badge = document.getElementById('aiEngineBadge');
-            if (!badge) return;
-            badge.classList.remove('hidden');
-            if (provider === 'gemini') {
-                badge.className = 'hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
-                badge.textContent = 'Gemini AI Connected';
-            } else {
-                badge.className = 'hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cs-mint/15 text-cs-mint border border-cs-mint/30';
-                badge.textContent = 'Built-in Prep Engine';
-            }
-        }
-
         async function loadPrepContext() {
             try {
                 const url = `/api/ai/prepguide/context${studentEmail ? '?studentEmail=' + encodeURIComponent(studentEmail) : ''}`;
                 const res = await fetch(url);
                 if (!res.ok) return;
                 prepContext = await res.json();
-                updateEngineBadge(prepContext.provider);
 
                 const drives = Array.isArray(prepContext.drives) ? prepContext.drives : [];
                 ['prepDriveSelect', 'practiceDriveSelect'].forEach(selId => {
@@ -703,7 +683,6 @@
                 });
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.error || 'Failed to generate questions');
-                updateEngineBadge(data.provider);
 
                 const qs = Array.isArray(data.questions) ? data.questions : [];
                 if (!qs.length) {
