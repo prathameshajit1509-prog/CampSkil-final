@@ -32,7 +32,7 @@ public class OtpService {
         OtpToken token = new OtpToken(email, code, LocalDateTime.now().plusMinutes(5));
         otpRepo.save(token);
 
-        System.out.println("[OTP] ✉️ Verification code generated for " + email + ": " + code + " (expires in 5 min)");
+        System.out.println("[OTP] Verification code generated for " + email + ": " + code + " (expires in 5 min)");
 
         // Send email
         try {
@@ -43,9 +43,9 @@ public class OtpService {
             helper.setSubject("Your CampSkil Verification Code: " + code);
             helper.setText(buildEmailHtml(code), true); // true = HTML
             mailSender.send(message);
-            System.out.println("[OTP] ✅ Email successfully dispatched to " + email);
+            System.out.println("[OTP] Email successfully dispatched to " + email);
         } catch (Exception e) {
-            System.err.println("[OTP] ⚠️ Failed to deliver email to " + email + ": " + e.getMessage());
+            System.err.println("[OTP] Failed to deliver email to " + email + ": " + e.getMessage());
             throw new RuntimeException("Failed to send OTP email: " + e.getMessage(), e);
         }
     }

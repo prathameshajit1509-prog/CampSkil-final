@@ -72,8 +72,8 @@
                 <div class="w-16 h-16 bg-cs-surface border border-cs-mint/30 rounded-full flex items-center justify-center mx-auto mb-4">
                     <i class="fa-solid fa-rocket text-2xl text-cs-mint"></i>
                 </div>
-                <h2 class="text-2xl font-bold text-cs-text mb-2">Let's tailor your experience.</h2>
-                <p class="text-sm text-cs-muted">Tell us what you're aiming for so we can map the right campus drives and off-campus opportunities to your dashboard.</p>
+                <h2 class="text-2xl font-bold text-cs-text mb-2">Complete Your Placement Profile</h2>
+                <p class="text-sm text-cs-muted">Select your target role and key technical skills so relevant campus drives appear first on your dashboard.</p>
             </div>
 
             <form id="onboardingForm" class="flex flex-col gap-5">
@@ -100,7 +100,7 @@
                 </div>
 
                 <button type="submit" class="mt-4 w-full bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-3.5 rounded-lg text-sm transition-all shadow-md flex items-center justify-center gap-2">
-                    Save Profile & Launch <i class="fa-solid fa-arrow-right"></i>
+                    Save &amp; Continue <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </form>
         </div>
@@ -187,24 +187,9 @@
                             <span class="font-poppins font-bold text-sm text-cs-text flex items-center gap-2">
                                 <i class="fa-solid fa-bullhorn text-cs-mint"></i> TPO Notices
                             </span>
-                            <span class="text-[10px] bg-cs-mint/20 text-cs-mint px-2 py-0.5 rounded-full font-bold">2 New</span>
+                            <span class="text-[10px] bg-cs-mint/20 text-cs-mint px-2 py-0.5 rounded-full font-bold">Loading</span>
                         </div>
-                        <div class="flex flex-col gap-3 max-h-72 overflow-y-auto custom-scrollbar">
-                            <div class="bg-cs-card border-l-2 border-cs-mint p-3 rounded-r-lg shadow-sm">
-                                <div class="flex justify-between items-center mb-1">
-                                    <span class="text-xs font-bold text-cs-text">Resume Verification</span>
-                                    <span class="text-[9px] text-cs-faint">2 hrs ago</span>
-                                </div>
-                                <p class="text-[11px] text-cs-muted leading-relaxed">All final year CS/IT students must submit their ATS-formatted resumes for dean's approval by EOD Friday.</p>
-                            </div>
-                            <div class="bg-cs-card border-l-2 border-cs-border p-3 rounded-r-lg shadow-sm">
-                                <div class="flex justify-between items-center mb-1">
-                                    <span class="text-xs font-bold text-cs-text">Mock Interviews</span>
-                                    <span class="text-[9px] text-cs-faint">Yesterday</span>
-                                </div>
-                                <p class="text-[11px] text-cs-muted leading-relaxed">Alumni network will be conducting technical mock interviews next week. Registration links sent to college email.</p>
-                            </div>
-                        </div>
+                        <div class="flex flex-col gap-3 max-h-72 overflow-y-auto custom-scrollbar"></div>
                     </div>
                 </div>
 
@@ -235,8 +220,8 @@
                                 </div>
                             </div>
                             <div>
-                                <h2 class="font-poppins font-bold text-3xl text-cs-text mb-2">Welcome back, <span id="welcomeName" class="text-cs-mint">TEST</span>!</h2>
-                                <p id="welcomeSubtitle" class="text-sm text-cs-muted">Placement season is active. Checking live campus drives and application status...</p>
+                                <h2 class="font-poppins font-bold text-3xl text-cs-text mb-2">Welcome back, <span id="welcomeName" class="text-cs-mint">...</span></h2>
+                                <p id="welcomeSubtitle" class="text-sm text-cs-muted">Loading live campus drives and application status...</p>
                             </div>
                         </div>
                         <a href="cv-builder.html" class="bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-3 px-6 rounded-lg text-sm shadow-md transition-transform hover:-translate-y-0.5 whitespace-nowrap">
@@ -249,7 +234,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
                     <div class="custom-card p-6 flex items-center justify-between hover:border-cs-mint/50 transition-colors duration-300">
                         <div class="flex flex-col justify-center">
-                            <h3 class="text-4xl font-bold text-cs-text leading-none">4</h3>
+                            <h3 class="text-4xl font-bold text-cs-text leading-none">—</h3>
                             <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Total Applications</p>
                         </div>
                         <div class="w-12 h-12 rounded-xl bg-cs-mint/10 text-cs-mint flex items-center justify-center text-xl shadow-inner shrink-0"><i class="fa-solid fa-paper-plane"></i></div>
@@ -257,7 +242,7 @@
 
                     <div class="custom-card p-6 flex items-center justify-between hover:border-cs-mint/50 transition-colors duration-300">
                         <div class="flex flex-col justify-center">
-                            <h3 class="text-4xl font-bold text-cs-text leading-none">2</h3>
+                            <h3 class="text-4xl font-bold text-cs-text leading-none">—</h3>
                             <p class="text-[11px] text-cs-muted font-bold uppercase tracking-wider mt-2">Shortlisted</p>
                         </div>
                         <div class="w-12 h-12 rounded-xl bg-cs-mint/10 text-cs-mint flex items-center justify-center text-xl shadow-inner shrink-0"><i class="fa-solid fa-briefcase"></i></div>
@@ -303,53 +288,8 @@
                                     </tr>
                                 </thead>
                                 <tbody class="text-sm divide-y divide-cs-border">
-                                    <tr class="hover:bg-cs-surface/30 transition-colors">
-                                        <td class="p-4 pl-6 font-medium text-cs-text flex items-center gap-3">
-                                            <div class="w-8 h-8 rounded bg-white flex items-center justify-center font-bold text-black border border-cs-border">G</div> Google India
-                                        </td>
-                                        <td class="p-4 text-cs-muted">Software Engineer</td>
-                                        <td class="p-4 text-cs-muted">Oct 02, 2026</td>
-                                        <td class="p-4 pr-6 text-right">
-                                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-emerald-500/30 bg-emerald-500/10 text-emerald-500">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Accepted (OA Sent)
-                                            </span>
-                                        </td>
-                                    </tr>
-                                    <tr class="hover:bg-cs-surface/30 transition-colors">
-                                        <td class="p-4 pl-6 font-medium text-cs-text flex items-center gap-3">
-                                            <div class="w-8 h-8 rounded bg-[#00A4EF] flex items-center justify-center text-white border border-cs-border"><i class="fa-brands fa-windows"></i></div> Microsoft
-                                        </td>
-                                        <td class="p-4 text-cs-muted">Data Analyst</td>
-                                        <td class="p-4 text-cs-muted">Sep 28, 2026</td>
-                                        <td class="p-4 pr-6 text-right">
-                                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-yellow-500/30 bg-yellow-500/10 text-yellow-500">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-yellow-500"></span> Under Review
-                                            </span>
-                                        </td>
-                                    </tr>
-                                    <tr class="hover:bg-cs-surface/30 transition-colors">
-                                        <td class="p-4 pl-6 font-medium text-cs-text flex items-center gap-3">
-                                            <div class="w-8 h-8 rounded bg-[#635BFF] flex items-center justify-center text-white border border-cs-border"><i class="fa-brands fa-stripe-s"></i></div> Stripe
-                                        </td>
-                                        <td class="p-4 text-cs-muted">Backend Engineer</td>
-                                        <td class="p-4 text-cs-muted">Oct 05, 2026</td>
-                                        <td class="p-4 pr-6 text-right">
-                                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-emerald-500/30 bg-emerald-500/10 text-emerald-500">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Accepted
-                                            </span>
-                                        </td>
-                                    </tr>
-                                    <tr class="hover:bg-cs-surface/30 transition-colors">
-                                        <td class="p-4 pl-6 font-medium text-cs-text flex items-center gap-3">
-                                            <div class="w-8 h-8 rounded bg-white flex items-center justify-center font-bold text-black border border-cs-border">TCS</div> TCS Digital
-                                        </td>
-                                        <td class="p-4 text-cs-muted">System Engineer</td>
-                                        <td class="p-4 text-cs-muted">Sep 20, 2026</td>
-                                        <td class="p-4 pr-6 text-right">
-                                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-red-500/30 bg-red-500/10 text-red-500">
-                                                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span> Rejected
-                                            </span>
-                                        </td>
+                                    <tr>
+                                        <td colspan="4" class="p-6 text-center text-xs text-cs-muted">Loading applications...</td>
                                     </tr>
                                 </tbody>
                             </table>

@@ -37,10 +37,9 @@
     </script>
     <style>
         body { background-color: #0B1113; color: #E6F1EA; scroll-behavior: smooth; }
-        .glass-nav { background: rgba(11, 17, 19, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid #202D30; }
-        .glass-card { background: #192426; border: 1px solid #202D30; transition: all 0.3s ease; }
-        .glass-card:hover { border-color: #48B0CA; transform: translateY(-5px); box-shadow: 0 10px 30px rgba(72, 176, 202, 0.05); }
-        .text-glow { text-shadow: 0 0 30px rgba(72, 176, 202, 0.4); }
+        .glass-nav { background: rgba(11, 17, 19, 0.88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid #202D30; }
+        .glass-card { background: #192426; border: 1px solid #202D30; transition: border-color 0.25s ease, transform 0.25s ease; }
+        .glass-card:hover { border-color: #48B0CA; transform: translateY(-3px); }
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #0B1113; }
         ::-webkit-scrollbar-thumb { background: #202D30; border-radius: 10px; }
@@ -51,8 +50,7 @@
 <body class="min-h-screen relative font-sans antialiased overflow-x-hidden">
 
     <div class="fixed inset-0 w-full h-full -z-10 overflow-hidden pointer-events-none">
-        <div class="absolute top-[-10%] left-[-10%] w-[500px] h-[500px] bg-cs-mint opacity-10 rounded-full blur-[120px]"></div>
-        <div class="absolute bottom-[-10%] right-[-10%] w-[600px] h-[600px] bg-emerald-700 opacity-10 rounded-full blur-[150px]"></div>
+        <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(72,176,202,0.06),transparent_60%)]"></div>
     </div>
 
     <nav class="fixed top-0 w-full z-50 glass-nav">
@@ -81,18 +79,18 @@
         </div>
     </nav>
 
-    <main class="relative pt-32 lg:pt-48 pb-20 px-6 max-w-[1400px] mx-auto text-center z-10">
-        <h1 class="font-poppins text-5xl lg:text-7xl font-bold tracking-tight text-cs-text mb-6 leading-[1.1]">
-            Your Gateway to <br class="hidden md:block" />
-            <span class="text-transparent bg-clip-text bg-gradient-to-r from-cs-mint to-emerald-400 text-glow">Top-Tier Placements.</span>
+    <main class="relative pt-32 lg:pt-44 pb-20 px-6 max-w-[1400px] mx-auto text-center z-10">
+        <h1 class="font-poppins text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-cs-text mb-6 leading-[1.15]">
+            Campus Placements, <br class="hidden md:block" />
+            <span class="text-cs-mint">Organized End to End.</span>
         </h1>
 
         <p class="text-cs-muted text-base lg:text-lg max-w-2xl mx-auto mb-10 leading-relaxed">
-            The all-in-one placement automation platform. Track campus drives, generate ATS-compliant resumes, and map your skills to industry demands in real-time.
+            Manage recruitment drives, verify academic credentials, and build ATS-compliant resumes from one unified portal.
         </p>
 
         <div class="flex flex-col sm:flex-row items-center justify-center gap-4">
-            <a href="login.html" class="w-full sm:w-auto bg-cs-mint hover:bg-cs-mint-hover text-[#0B1113] font-bold py-3.5 px-8 rounded-lg text-sm transition-all shadow-[0_0_20px_rgba(72, 176, 202,0.3)]">
+            <a href="login.html" class="w-full sm:w-auto bg-cs-mint hover:bg-cs-mint-hover text-[#0B1113] font-bold py-3.5 px-8 rounded-lg text-sm transition-all">
                 Access Dashboard
             </a>
             <a href="login.html" class="w-full sm:w-auto bg-cs-surface hover:bg-cs-elevated text-cs-text font-medium py-3.5 px-8 rounded-lg text-sm transition-all border border-cs-border flex items-center justify-center gap-2">
@@ -100,19 +98,16 @@
             </a>
         </div>
         
-        <div class="mt-20 relative mx-auto max-w-5xl">
-            <div class="absolute inset-0 bg-gradient-to-t from-cs-bg via-cs-bg/20 to-transparent z-10 h-full pointer-events-none"></div>
+        <div class="mt-16 relative mx-auto max-w-5xl">
+            <div class="absolute inset-0 bg-gradient-to-t from-cs-bg via-transparent to-transparent z-10 h-full pointer-events-none"></div>
             <div class="rounded-xl border border-cs-border bg-cs-surface p-2 shadow-2xl">
                 <div class="rounded-lg border border-cs-border bg-cs-card aspect-[16/9] w-full flex flex-col overflow-hidden relative">
-                    
-                    <div class="w-full h-10 border-b border-cs-border flex items-center px-4 gap-2 bg-cs-surface shrink-0 relative z-10">
-                        <div class="w-3 h-3 rounded-full bg-red-500/80 border border-red-500"></div>
-                        <div class="w-3 h-3 rounded-full bg-yellow-500/80 border border-yellow-500"></div>
-                        <div class="w-3 h-3 rounded-full bg-green-500/80 border border-green-500"></div>
+                    <div class="w-full h-9 border-b border-cs-border flex items-center justify-between px-4 bg-cs-surface shrink-0 relative z-10">
+                        <span class="text-[11px] font-medium text-cs-faint tracking-wide">CampSkil Workspace</span>
+                        <span class="text-[10px] font-semibold text-cs-mint">Student · TPO · Admin</span>
                     </div>
-                    
                     <div class="flex-1 w-full relative overflow-hidden bg-cs-bg">
-                        <img src="dashboard-preview.png" alt="CampSkil Dashboard" class="absolute inset-0 w-full h-full object-cover object-top opacity-80 hover:opacity-100 transition-opacity duration-500">
+                        <img src="dashboard-preview.png" alt="CampSkil Dashboard" class="absolute inset-0 w-full h-full object-cover object-top opacity-85 hover:opacity-100 transition-opacity duration-500">
                     </div>
                 </div>
             </div>
@@ -130,39 +125,39 @@
                 <span class="text-xs text-cs-muted font-semibold uppercase tracking-wider mt-1">Students Placed</span>
             </div>
             <div class="flex flex-col gap-1">
-                <span class="text-4xl font-bold text-cs-text">24/7</span>
-                <span class="text-xs text-cs-muted font-semibold uppercase tracking-wider mt-1">Drive Updates</span>
+                <span class="text-4xl font-bold text-cs-text">Live</span>
+                <span class="text-xs text-cs-muted font-semibold uppercase tracking-wider mt-1">Drive Tracking</span>
             </div>
             <div class="flex flex-col gap-1">
                 <span class="text-4xl font-bold text-cs-mint">—</span>
-                <span class="text-xs text-cs-muted font-semibold uppercase tracking-wider mt-1">Placement Success</span>
+                <span class="text-xs text-cs-muted font-semibold uppercase tracking-wider mt-1">Placement Rate</span>
             </div>
         </div>
     </section>
 
     <section id="workflow" class="py-24 max-w-[1200px] mx-auto px-6 relative z-10">
         <div class="text-center mb-16">
-            <h2 class="font-poppins text-3xl md:text-4xl font-bold text-cs-text mb-4">The CampSkil Workflow</h2>
-            <p class="text-cs-muted max-w-xl mx-auto">A streamlined, three-step process designed to take you from the classroom to your dream corporate role.</p>
+            <h2 class="font-poppins text-3xl md:text-4xl font-bold text-cs-text mb-4">Placement Workflow</h2>
+            <p class="text-cs-muted max-w-xl mx-auto">A structured three-step workflow connecting students, training and placement officers, and administrators.</p>
         </div>
 
         <div class="grid md:grid-cols-3 gap-8 relative">
             <!-- Connecting Line for Desktop -->
 <div class="hidden md:block absolute top-12 left-[16.66%] w-[66.66%] h-[2px] bg-cs-border z-0"></div>
             <div class="relative z-10 flex flex-col items-center text-center">
-                <div class="w-24 h-24 rounded-full bg-cs-surface border-2 border-cs-mint flex items-center justify-center mb-6 text-2xl font-bold text-cs-mint shadow-[0_0_20px_rgba(72, 176, 202,0.2)]">1</div>
-                <h3 class="text-xl font-bold text-cs-text mb-3">Build Your Profile</h3>
-                <p class="text-sm text-cs-muted">Use our built-in ATS CV Builder to generate an executive resume that easily passes through corporate screening algorithms.</p>
+                <div class="w-24 h-24 rounded-full bg-cs-surface border-2 border-cs-mint flex items-center justify-center mb-6 text-2xl font-bold text-cs-mint">1</div>
+                <h3 class="text-xl font-bold text-cs-text mb-3">Complete Your Profile</h3>
+                <p class="text-sm text-cs-muted">Add verified academic details, upload certificates, and generate an ATS-friendly resume.</p>
             </div>
             <div class="relative z-10 flex flex-col items-center text-center">
-                <div class="w-24 h-24 rounded-full bg-cs-surface border-2 border-cs-mint flex items-center justify-center mb-6 text-2xl font-bold text-cs-mint shadow-[0_0_20px_rgba(72, 176, 202,0.2)]">2</div>
-                <h3 class="text-xl font-bold text-cs-text mb-3">Track Opportunities</h3>
-                <p class="text-sm text-cs-muted">Monitor the application pipeline. View upcoming aptitude tests, interview rounds, and TPO notices all from a single dashboard.</p>
+                <div class="w-24 h-24 rounded-full bg-cs-surface border-2 border-cs-mint flex items-center justify-center mb-6 text-2xl font-bold text-cs-mint">2</div>
+                <h3 class="text-xl font-bold text-cs-text mb-3">Track Campus Drives</h3>
+                <p class="text-sm text-cs-muted">Monitor eligibility, application status, assessment schedules, and official TPO notices in one place.</p>
             </div>
             <div class="relative z-10 flex flex-col items-center text-center">
-                <div class="w-24 h-24 rounded-full bg-cs-surface border-2 border-cs-mint flex items-center justify-center mb-6 text-2xl font-bold text-cs-mint shadow-[0_0_20px_rgba(72, 176, 202,0.2)]">3</div>
-                <h3 class="text-xl font-bold text-cs-text mb-3">Get Placed</h3>
-                <p class="text-sm text-cs-muted">Leverage skill mapping and company-specific resources to ace your interviews and secure your offer letter.</p>
+                <div class="w-24 h-24 rounded-full bg-cs-surface border-2 border-cs-mint flex items-center justify-center mb-6 text-2xl font-bold text-cs-mint">3</div>
+                <h3 class="text-xl font-bold text-cs-text mb-3">Prepare &amp; Apply</h3>
+                <p class="text-sm text-cs-muted">Review technical and HR interview topics tailored to campus hiring rounds and submit applications directly.</p>
             </div>
         </div>
     </section>
@@ -170,8 +165,8 @@
     <section id="features" class="py-24 bg-cs-surface border-y border-cs-border relative z-10">
         <div class="max-w-[1400px] mx-auto px-6">
             <div class="text-center mb-16">
-                <h2 class="font-poppins text-3xl md:text-4xl font-bold text-cs-text mb-4">Enterprise-Grade Features</h2>
-                <p class="text-cs-muted max-w-xl mx-auto">Engineered to handle high-volume campus placements with precision and security.</p>
+                <h2 class="font-poppins text-3xl md:text-4xl font-bold text-cs-text mb-4">Platform Capabilities</h2>
+                <p class="text-cs-muted max-w-xl mx-auto">Built to coordinate high-volume campus recruitment cleanly across departments.</p>
             </div>
 
             <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -180,7 +175,7 @@
                         <i class="fa-solid fa-chart-line text-xl text-cs-mint"></i>
                     </div>
                     <h3 class="text-lg font-bold text-cs-text mb-2">Application Pipeline</h3>
-                    <p class="text-cs-muted text-sm leading-relaxed">Visually track your job applications across multiple companies, from initial aptitude tests to final HR rounds.</p>
+                    <p class="text-cs-muted text-sm leading-relaxed">Track job applications across participating companies from initial screening to final selection.</p>
                 </div>
 
                 <div class="glass-card p-8 rounded-2xl">
@@ -188,15 +183,15 @@
                         <i class="fa-solid fa-file-pdf text-xl text-cs-mint"></i>
                     </div>
                     <h3 class="text-lg font-bold text-cs-text mb-2">ATS CV Generator</h3>
-                    <p class="text-cs-muted text-sm leading-relaxed">Don't guess what recruiters want. Our client-side rendering engine instantly builds perfectly formatted resumes.</p>
+                    <p class="text-cs-muted text-sm leading-relaxed">Build and export clean, single-column PDF resumes structured for campus and corporate applicant tracking systems.</p>
                 </div>
 
                 <div class="glass-card p-8 rounded-2xl">
                     <div class="w-12 h-12 rounded-lg bg-cs-mint-light border border-cs-mint/30 flex items-center justify-center mb-6">
                         <i class="fa-solid fa-bullseye text-xl text-cs-mint"></i>
                     </div>
-                    <h3 class="text-lg font-bold text-cs-text mb-2">Smart Skill Mapping</h3>
-                    <p class="text-cs-muted text-sm leading-relaxed">Our system calculates a "Profile Match Score" for incoming drives, helping you prioritize companies that fit your skills.</p>
+                    <h3 class="text-lg font-bold text-cs-text mb-2">Skill &amp; Eligibility Matching</h3>
+                    <p class="text-cs-muted text-sm leading-relaxed">Compare your CGPA, branch, and technical skills against drive criteria before applying.</p>
                 </div>
 
                 <div class="glass-card p-8 rounded-2xl">
@@ -204,23 +199,23 @@
                         <i class="fa-solid fa-bullhorn text-xl text-cs-mint"></i>
                     </div>
                     <h3 class="text-lg font-bold text-cs-text mb-2">TPO Noticeboard</h3>
-                    <p class="text-cs-muted text-sm leading-relaxed">Stay updated with official college announcements, urgent document verifications, and mock interview schedules.</p>
+                    <p class="text-cs-muted text-sm leading-relaxed">Stay updated with official placement cell announcements, document verification deadlines, and drive schedules.</p>
                 </div>
 
                 <div class="glass-card p-8 rounded-2xl">
                     <div class="w-12 h-12 rounded-lg bg-cs-mint-light border border-cs-mint/30 flex items-center justify-center mb-6">
                         <i class="fa-solid fa-shield-halved text-xl text-cs-mint"></i>
                     </div>
-                    <h3 class="text-lg font-bold text-cs-text mb-2">Role-Based Security</h3>
-                    <p class="text-cs-muted text-sm leading-relaxed">Built-in RBAC architecture ensures strict data segregation between Students, Placement Officers, and Super Admins.</p>
+                    <h3 class="text-lg font-bold text-cs-text mb-2">Role-Based Access</h3>
+                    <p class="text-cs-muted text-sm leading-relaxed">Separate portals and permissions keep Student, Placement Officer, and Administrator workflows cleanly isolated.</p>
                 </div>
 
                 <div class="glass-card p-8 rounded-2xl">
                     <div class="w-12 h-12 rounded-lg bg-cs-mint-light border border-cs-mint/30 flex items-center justify-center mb-6">
-                        <i class="fa-solid fa-bolt text-xl text-cs-mint"></i>
+                        <i class="fa-solid fa-rotate text-xl text-cs-mint"></i>
                     </div>
-                    <h3 class="text-lg font-bold text-cs-text mb-2">Lightning Fast UI</h3>
-                    <p class="text-cs-muted text-sm leading-relaxed">Developed using modern frontend technologies, resulting in zero-latency dashboard rendering and instant data updates.</p>
+                    <h3 class="text-lg font-bold text-cs-text mb-2">Synchronized Portal Data</h3>
+                    <p class="text-cs-muted text-sm leading-relaxed">Live drive postings, notices, and applicant status changes propagate directly across connected portals.</p>
                 </div>
             </div>
         </div>
