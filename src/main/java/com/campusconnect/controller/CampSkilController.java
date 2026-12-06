@@ -4,6 +4,7 @@ import com.campusconnect.model.*;
 import com.campusconnect.repository.*;
 import com.campusconnect.service.OtpService;
 import com.campusconnect.service.PdfGeneratorService;
+import com.campusconnect.service.PrepGuideService;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.*;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,11 +32,12 @@ public class CampSkilController {
     private final DriveApplicationRepository applications;
     private final TpoNoticeRepository notices;
     private final StudentDocumentRepository documents;
+    private final PrepGuideService prepGuide;
 
     public CampSkilController(DriveRepository d, JobRoleRepository r, PdfGeneratorService p,
                               UserRepository u, RoleRepository roleRepo, OtpService otpService,
                               DriveApplicationRepository applications, TpoNoticeRepository notices,
-                              StudentDocumentRepository documents) {
+                              StudentDocumentRepository documents, PrepGuideService prepGuide) {
         this.drives = d;
         this.roles = r;
         this.pdf = p;
@@ -45,6 +47,7 @@ public class CampSkilController {
         this.applications = applications;
         this.notices = notices;
         this.documents = documents;
+        this.prepGuide = prepGuide;
     }
 
     @GetMapping("/health")
@@ -950,5 +953,75 @@ public class CampSkilController {
     @PostMapping("/admin/skills/roles")
     public ResponseEntity<JobRole> createRole(@RequestBody JobRole role) {
         return ResponseEntity.status(201).body(roles.save(role));
+    }
+
+    // ---------- PrepGuide AI Endpoints ----------
+    @GetMapping("/ai/prepguide/context")
+    public Map<String, Object> getPrepContext(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @RequestParam(required = false) String studentEmail,
+            @RequestParam(required = false) Long driveId) {
+        boolean allowProfile = !isOwnerEmail(studentEmail) || isOwnerViewer(actorEmail, ownerToken);
+        return prepGuide.buildStudentContext(studentEmail, driveId, allowProfile);
+    }
+
+    @PostMapping("/ai/prepguide/chat")
+    @SuppressWarnings("unchecked")
+    public ResponseEntity<?> prepGuideChat(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @RequestBody Map<String, Object> payload) {
+        String message = asNullableString(payload.get("message"));
+        if (message == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Message cannot be empty"));
+        }
+        if (message.length() > 2500) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Message is too long (max 2500 characters)"));
+        }
+
+        String studentEmail = asNullableString(payload.get("studentEmail"));
+        String mode = asNullableString(payload.get("mode"));
+        String topic = asNullableString(payload.get("topic"));
+        Long driveId = null;
+        Object driveIdObj = payload.get("driveId");
+        if (driveIdObj != null && !driveIdObj.toString().isBlank()) {
+            try { driveId = Long.parseLong(driveIdObj.toString()); } catch (Exception ignored) {}
+        }
+
+        List<Map<String, String>> history = new ArrayList<>();
+        Object rawHist = payload.get("history");
+        if (rawHist instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> m) {
+                    Object role = m.get("role");
+                    Object text = m.get("text");
+                    if (role != null && text != null) {
+                        history.add(Map.of("role", role.toString(), "text", text.toString()));
+                    }
+                }
+            }
+        }
+
+        boolean allowProfile = !isOwnerEmail(studentEmail) || isOwnerViewer(actorEmail, ownerToken);
+        return ResponseEntity.ok(prepGuide.chat(studentEmail, driveId, mode, topic, message, history, allowProfile));
+    }
+
+    @PostMapping("/ai/prepguide/generate")
+    public ResponseEntity<?> generatePracticeQuestions(
+            @RequestHeader(value = "X-Actor-Email", required = false) String actorEmail,
+            @RequestHeader(value = "X-Owner-Token", required = false) String ownerToken,
+            @RequestBody Map<String, Object> payload) {
+        String studentEmail = asNullableString(payload.get("studentEmail"));
+        String category = asNullableString(payload.get("category"));
+        String difficulty = asNullableString(payload.get("difficulty"));
+        Long driveId = null;
+        Object driveIdObj = payload.get("driveId");
+        if (driveIdObj != null && !driveIdObj.toString().isBlank()) {
+            try { driveId = Long.parseLong(driveIdObj.toString()); } catch (Exception ignored) {}
+        }
+
+        boolean allowProfile = !isOwnerEmail(studentEmail) || isOwnerViewer(actorEmail, ownerToken);
+        return ResponseEntity.ok(prepGuide.generatePracticeSet(studentEmail, driveId, category, difficulty, allowProfile));
     }
 }

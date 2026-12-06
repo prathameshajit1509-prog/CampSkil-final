@@ -31,3 +31,8 @@ spring.mail.properties.mail.smtp.auth=true
 spring.mail.properties.mail.smtp.starttls.enable=true
 spring.mail.properties.mail.smtp.starttls.required=true
 spring.mail.from=your.email@gmail.com
+
+# --- PrepGuide AI (Optional Gemini API) ---
+# Set GEMINI_API_KEY env var or key below; falls back to built-in engine if empty
+campskil.ai.api-key=${GEMINI_API_KEY:}
+campskil.ai.model=${GEMINI_MODEL:gemini-2.5-flash}

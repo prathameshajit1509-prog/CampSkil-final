@@ -41,7 +41,7 @@
         }
     </script>
     <style type="text/tailwindcss">
-                @layer base {
+        @layer base {
             :root {
                 --cs-bg: #F0F9FF; --cs-surface: #F0F9FF; --cs-card: #FFFFFF; --cs-elevated: #F8FAFC;
                 --cs-mint: #48B0CA; --cs-mint-hover: #3695AB; --cs-text: #1E293B; --cs-text-secondary: #64748B;
@@ -59,12 +59,10 @@
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: var(--cs-border); border-radius: 10px; }
         ::-webkit-scrollbar-thumb:hover { background: var(--cs-mint); }
-        input, select { color: var(--cs-text) !important; }
+        input, select, textarea { color: var(--cs-text) !important; }
     </style>
 </head>
 <body class="font-sans antialiased h-screen overflow-hidden flex transition-colors duration-300">
-
-
 
     <!-- Sidebar -->
     <aside class="w-64 bg-cs-surface border-r border-cs-border hidden lg:flex flex-col h-screen relative z-20 shrink-0 transition-colors duration-300">
@@ -91,7 +89,7 @@
                 <a href="cv-builder.html" class="flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all">
                     <i class="fa-solid fa-file-signature w-5 text-center"></i> ATS CV Builder
                 </a>
-                <a href="prep-guide.html" class="flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all">
+                <a href="prep-guide.html" class="flex items-center gap-3 px-4 py-3 bg-cs-mint/10 text-cs-mint rounded-xl font-medium transition-all">
                     <i class="fa-solid fa-user-tie w-5 text-center"></i> Prep Guide
                 </a>
                 
@@ -117,9 +115,13 @@
     <main class="flex-1 flex flex-col h-screen overflow-hidden bg-cs-bg transition-colors duration-300 relative z-10">
         
         <!-- Header -->
-        <header class="h-20 bg-cs-bg border-b border-cs-border flex items-center justify-between px-8 shrink-0 z-30 transition-colors duration-300">
-            <h1 class="font-poppins font-bold text-xl text-cs-text tracking-tight">Interview Prep Guide
-            </h1>
+        <header class="h-20 bg-cs-bg border-b border-cs-border flex items-center justify-between px-6 lg:px-8 shrink-0 z-30 transition-colors duration-300">
+            <div class="flex items-center gap-3">
+                <h1 class="font-poppins font-bold text-xl text-cs-text tracking-tight">Interview Prep Guide</h1>
+                <span id="aiEngineBadge" class="hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cs-surface text-cs-muted border border-cs-border">
+                    Loading Engine
+                </span>
+            </div>
             <div class="flex items-center gap-5">
                 <button onclick="toggleTheme()" class="w-10 h-10 rounded-full bg-cs-surface border border-cs-border flex items-center justify-center text-cs-muted hover:text-cs-mint transition-colors">
                     <i class="fa-solid fa-moon dark:hidden"></i>
@@ -143,7 +145,7 @@
                 <a href="credentials.html" class="flex items-center gap-3 pl-5 border-l border-cs-border focus:outline-none group hover:opacity-80 transition-opacity bg-transparent cursor-pointer">
                     <div class="text-right hidden md:block">
                         <div id="displayName" class="text-sm font-bold text-cs-text tracking-wide uppercase">STUDENT</div>
-                        <div id="displayRole" class="text-[10px] text-cs-faint font-medium">B.Tech CSE</div>
+                        <div id="displayRole" class="text-[10px] text-cs-faint font-medium">Student</div>
                     </div>
                     <div class="w-10 h-10 rounded-full bg-cs-mint text-[#0B1214] flex items-center justify-center font-bold text-lg shadow-sm border border-cs-mint-hover group-hover:scale-105 transition-transform">
                         <span id="displayInitial">S</span>
@@ -152,79 +154,166 @@
             </div>
         </header>
 
-        <!-- Scrollable Workspace (Prep Content) -->
-        <div class="flex-1 overflow-y-auto p-8 custom-scrollbar relative z-10">
-            <div class="max-w-[1400px] mx-auto flex flex-col gap-8">
-                
-                <!-- Hero / Banner -->
-                <div class="custom-card p-8 flex flex-col md:flex-row items-center justify-between gap-6 bg-gradient-to-r from-cs-surface to-cs-elevated border-l-4 border-l-cs-mint">
-                    <div>
-                        <h2 class="text-2xl font-poppins font-bold text-cs-mint mb-2">Last-Minute Interview Prep</h2>
-                        <p class="text-cs-muted text-sm max-w-2xl leading-relaxed">Brush up on the most frequently asked questions across top companies. Select a topic below to review key concepts, typical interview questions, and optimal answers.</p>
-                    </div>
-                    <div class="w-20 h-20 bg-cs-mint/10 border-2 border-cs-mint/50 rounded-full flex items-center justify-center text-cs-mint text-4xl shadow-inner shrink-0">
-                        <i class="fa-solid fa-brain"></i>
-                    </div>
-                </div>
+        <!-- Sub-navigation Tabs -->
+        <div class="bg-cs-surface border-b border-cs-border px-6 lg:px-8 py-2.5 flex items-center justify-between gap-4 shrink-0 overflow-x-auto">
+            <div class="flex items-center gap-2">
+                <button type="button" data-prep-tab="assistant" class="prep-main-tab px-4 py-2 rounded-lg text-xs font-bold bg-cs-mint text-[#0B1113] transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-comments mr-1.5"></i> Prep Assistant
+                </button>
+                <button type="button" data-prep-tab="practice" class="prep-main-tab px-4 py-2 rounded-lg text-xs font-semibold text-cs-muted hover:text-cs-text bg-cs-card border border-cs-border transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-list-check mr-1.5"></i> Practice Set
+                </button>
+                <button type="button" data-prep-tab="reference" class="prep-main-tab px-4 py-2 rounded-lg text-xs font-semibold text-cs-muted hover:text-cs-text bg-cs-card border border-cs-border transition-all whitespace-nowrap">
+                    <i class="fa-solid fa-book-open mr-1.5"></i> Reference Bank
+                </button>
+            </div>
+            <p id="studentContextLine" class="hidden md:block text-[11px] text-cs-muted truncate">Syncing placement profile...</p>
+        </div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                    
-                    <!-- Left Column: Categories -->
-                    <div class="lg:col-span-1 flex flex-col gap-4">
-                        <h3 class="font-bold text-cs-text text-sm uppercase tracking-wider mb-2">Prep Categories</h3>
-                        
-                        <button class="cat-btn w-full text-left p-4 custom-card border-l-2 border-cs-mint bg-cs-mint/5 flex items-center justify-between group transition-all" data-category="dsa" data-icon="fa-code" onclick="loadCategory('dsa')">
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-code text-cs-mint w-5 text-center"></i>
-                                <span class="font-bold text-cs-text text-sm">Data Structures & Algo</span>
-                            </div>
-                            <i class="fa-solid fa-chevron-right text-cs-mint text-xs"></i>
-                        </button>
+        <!-- Scrollable Workspace -->
+        <div class="flex-1 overflow-y-auto p-6 lg:p-8 custom-scrollbar relative z-10">
+            <div class="max-w-[1400px] mx-auto flex flex-col gap-6 h-full">
 
-                        <button class="cat-btn w-full text-left p-4 custom-card border-transparent hover:border-cs-border hover:bg-cs-surface flex items-center justify-between group transition-all" data-category="system_design" data-icon="fa-network-wired" onclick="loadCategory('system_design')">
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-network-wired text-cs-muted group-hover:text-cs-mint transition-colors w-5 text-center"></i>
-                                <span class="font-bold text-cs-muted group-hover:text-cs-text text-sm transition-colors">System Design</span>
+                <!-- TAB 1: PREP ASSISTANT -->
+                <section id="panel-assistant" class="prep-panel flex flex-col gap-4 flex-1 min-h-[540px]">
+                    <!-- Controls Bar -->
+                    <div class="custom-card p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <div class="flex flex-col gap-1">
+                                <label for="prepDriveSelect" class="text-[10px] font-bold uppercase tracking-wider text-cs-faint">Target Drive</label>
+                                <select id="prepDriveSelect" class="py-2 px-3 rounded-lg text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint cursor-pointer min-w-[220px]">
+                                    <option value="">General Placement Prep</option>
+                                </select>
                             </div>
-                            <i class="fa-solid fa-chevron-right text-cs-faint group-hover:text-cs-mint text-xs transition-colors"></i>
-                        </button>
-
-                        <button class="cat-btn w-full text-left p-4 custom-card border-transparent hover:border-cs-border hover:bg-cs-surface flex items-center justify-between group transition-all" data-category="core_cs" data-icon="fa-database" onclick="loadCategory('core_cs')">
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-database text-cs-muted group-hover:text-cs-mint transition-colors w-5 text-center"></i>
-                                <span class="font-bold text-cs-muted group-hover:text-cs-text text-sm transition-colors">Core CS (OS/DBMS/CN)</span>
+                            <div class="flex flex-col gap-1">
+                                <span class="text-[10px] font-bold uppercase tracking-wider text-cs-faint">Session Mode</span>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" data-mode="tutor" class="mode-btn px-3 py-2 rounded-lg text-xs font-bold bg-cs-mint/15 text-cs-mint border border-cs-mint/30 transition-all">Concept Tutor</button>
+                                    <button type="button" data-mode="mock" class="mode-btn px-3 py-2 rounded-lg text-xs font-semibold text-cs-muted hover:text-cs-text bg-cs-surface border border-cs-border transition-all">Mock Interview</button>
+                                    <button type="button" data-mode="review" class="mode-btn px-3 py-2 rounded-lg text-xs font-semibold text-cs-muted hover:text-cs-text bg-cs-surface border border-cs-border transition-all">Answer Review</button>
+                                </div>
                             </div>
-                            <i class="fa-solid fa-chevron-right text-cs-faint group-hover:text-cs-mint text-xs transition-colors"></i>
-                        </button>
-                        
-                        <button class="cat-btn w-full text-left p-4 custom-card border-transparent hover:border-cs-border hover:bg-cs-surface flex items-center justify-between group transition-all" data-category="hr" data-icon="fa-users" onclick="loadCategory('hr')">
-                            <div class="flex items-center gap-3">
-                                <i class="fa-solid fa-users text-cs-muted group-hover:text-cs-mint transition-colors w-5 text-center"></i>
-                                <span class="font-bold text-cs-muted group-hover:text-cs-text text-sm transition-colors">HR & Behavioral</span>
-                            </div>
-                            <i class="fa-solid fa-chevron-right text-cs-faint group-hover:text-cs-mint text-xs transition-colors"></i>
+                        </div>
+                        <button type="button" id="clearChatBtn" class="self-start lg:self-end px-3.5 py-2 rounded-lg text-xs font-semibold text-cs-muted hover:text-red-400 bg-cs-surface border border-cs-border transition-colors">
+                            <i class="fa-solid fa-rotate-left mr-1.5"></i> Reset Conversation
                         </button>
                     </div>
 
-                    <!-- Right Column: Q&A Accordion -->
-                    <div class="lg:col-span-2 flex flex-col gap-4">
-                        <div class="flex items-center justify-between mb-2">
-                            <h3 id="prepTitle" class="font-bold text-cs-text text-sm uppercase tracking-wider">Top DSA Questions</h3>
-                            <span id="prepCount" class="text-xs text-cs-mint bg-cs-mint/10 px-3 py-1 rounded-full font-bold">5 Questions</span>
+                    <!-- Chat Thread -->
+                    <div class="custom-card flex-1 flex flex-col overflow-hidden min-h-[420px]">
+                        <div id="chatMessages" class="flex-1 overflow-y-auto p-5 flex flex-col gap-4 custom-scrollbar"></div>
+
+                        <!-- Quick Prompts -->
+                        <div id="starterChips" class="px-5 py-2.5 border-t border-cs-border bg-cs-surface/40 flex flex-wrap gap-2"></div>
+
+                        <!-- Input Bar -->
+                        <form id="chatForm" class="p-4 border-t border-cs-border bg-cs-card flex items-end gap-3">
+                            <textarea id="chatInput" rows="2" maxlength="2500" placeholder="Ask a DSA, Core CS, System Design, or HR question, or paste your answer for review..." class="flex-1 py-2.5 px-4 rounded-xl text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint resize-none transition-colors"></textarea>
+                            <button type="submit" id="sendChatBtn" class="bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-3 px-5 rounded-xl text-xs transition-all flex items-center gap-2 shrink-0">
+                                <span>Send</span> <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </form>
+                    </div>
+                </section>
+
+                <!-- TAB 2: PRACTICE SET GENERATOR -->
+                <section id="panel-practice" class="prep-panel hidden flex-col gap-6">
+                    <div class="custom-card p-5 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 flex-1">
+                            <div>
+                                <label for="practiceDriveSelect" class="block text-[10px] font-bold uppercase tracking-wider text-cs-faint mb-1.5">Target Campus Drive</label>
+                                <select id="practiceDriveSelect" class="w-full py-2.5 px-3 rounded-lg text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint cursor-pointer">
+                                    <option value="">General Placement Prep</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="practiceCategory" class="block text-[10px] font-bold uppercase tracking-wider text-cs-faint mb-1.5">Round Category</label>
+                                <select id="practiceCategory" class="w-full py-2.5 px-3 rounded-lg text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint cursor-pointer">
+                                    <option value="Technical & DSA">Technical &amp; DSA</option>
+                                    <option value="System Design">System Design</option>
+                                    <option value="Core CS">Core CS (OS/DBMS/CN)</option>
+                                    <option value="HR & Behavioral">HR &amp; Behavioral</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label for="practiceDifficulty" class="block text-[10px] font-bold uppercase tracking-wider text-cs-faint mb-1.5">Difficulty</label>
+                                <select id="practiceDifficulty" class="w-full py-2.5 px-3 rounded-lg text-xs bg-cs-surface border border-cs-border focus:outline-none focus:border-cs-mint cursor-pointer">
+                                    <option value="Standard">Standard</option>
+                                    <option value="Intermediate" selected>Intermediate</option>
+                                    <option value="Hard">Hard</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button type="button" id="generateSetBtn" class="bg-cs-mint hover:bg-cs-mint-hover text-[#0B1214] font-bold py-2.5 px-5 rounded-lg text-xs transition-all whitespace-nowrap shrink-0">
+                            <i class="fa-solid fa-list-check mr-1.5"></i> Generate Practice Set
+                        </button>
+                    </div>
+
+                    <div id="practiceResults" class="flex flex-col gap-4">
+                        <div class="custom-card p-8 text-center text-xs text-cs-muted">
+                            Select a campus drive or round category above and click <strong>Generate Practice Set</strong>.
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: QUICK REFERENCE BANK -->
+                <section id="panel-reference" class="prep-panel hidden flex-col gap-6">
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Left Column: Categories -->
+                        <div class="lg:col-span-1 flex flex-col gap-4">
+                            <h3 class="font-bold text-cs-text text-sm uppercase tracking-wider mb-1">Prep Categories</h3>
+                            
+                            <button class="cat-btn w-full text-left p-4 custom-card border-l-2 border-cs-mint bg-cs-mint/5 flex items-center justify-between group transition-all" data-category="dsa" data-icon="fa-code" onclick="loadCategory('dsa')">
+                                <div class="flex items-center gap-3">
+                                    <i class="fa-solid fa-code text-cs-mint w-5 text-center"></i>
+                                    <span class="font-bold text-cs-text text-sm">Data Structures &amp; Algo</span>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-cs-mint text-xs"></i>
+                            </button>
+
+                            <button class="cat-btn w-full text-left p-4 custom-card border-transparent hover:border-cs-border hover:bg-cs-surface flex items-center justify-between group transition-all" data-category="system_design" data-icon="fa-network-wired" onclick="loadCategory('system_design')">
+                                <div class="flex items-center gap-3">
+                                    <i class="fa-solid fa-network-wired text-cs-muted group-hover:text-cs-mint transition-colors w-5 text-center"></i>
+                                    <span class="font-bold text-cs-muted group-hover:text-cs-text text-sm transition-colors">System Design</span>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-cs-faint group-hover:text-cs-mint text-xs transition-colors"></i>
+                            </button>
+
+                            <button class="cat-btn w-full text-left p-4 custom-card border-transparent hover:border-cs-border hover:bg-cs-surface flex items-center justify-between group transition-all" data-category="core_cs" data-icon="fa-database" onclick="loadCategory('core_cs')">
+                                <div class="flex items-center gap-3">
+                                    <i class="fa-solid fa-database text-cs-muted group-hover:text-cs-mint transition-colors w-5 text-center"></i>
+                                    <span class="font-bold text-cs-muted group-hover:text-cs-text text-sm transition-colors">Core CS (OS/DBMS/CN)</span>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-cs-faint group-hover:text-cs-mint text-xs transition-colors"></i>
+                            </button>
+                            
+                            <button class="cat-btn w-full text-left p-4 custom-card border-transparent hover:border-cs-border hover:bg-cs-surface flex items-center justify-between group transition-all" data-category="hr" data-icon="fa-users" onclick="loadCategory('hr')">
+                                <div class="flex items-center gap-3">
+                                    <i class="fa-solid fa-users text-cs-muted group-hover:text-cs-mint transition-colors w-5 text-center"></i>
+                                    <span class="font-bold text-cs-muted group-hover:text-cs-text text-sm transition-colors">HR &amp; Behavioral</span>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-cs-faint group-hover:text-cs-mint text-xs transition-colors"></i>
+                            </button>
                         </div>
 
-                        <div id="accordionContainer" class="flex flex-col gap-4">
-                            <!-- Injected via JS -->
+                        <!-- Right Column: Q&A Accordion -->
+                        <div class="lg:col-span-2 flex flex-col gap-4">
+                            <div class="flex items-center justify-between mb-1">
+                                <h3 id="prepTitle" class="font-bold text-cs-text text-sm uppercase tracking-wider">Top DSA Questions</h3>
+                                <span id="prepCount" class="text-xs text-cs-mint bg-cs-mint/10 px-3 py-1 rounded-full font-bold">5 Questions</span>
+                            </div>
+
+                            <div id="accordionContainer" class="flex flex-col gap-4"></div>
                         </div>
                     </div>
-                </div>
+                </section>
+
             </div>
         </div>
 
     </main>
 
     <script>
-        // --- THEME & DASHBOARD UTILS ---
         function toggleTheme() {
             if (document.documentElement.classList.contains('dark')) {
                 document.documentElement.classList.remove('dark');
@@ -235,7 +324,45 @@
             }
         }
 
-        // --- PREP GUIDE LOGIC ---
+        function escHtml(str) {
+            return String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
+        // Safely converts plain/markdown-lite assistant responses into structured HTML after escaping raw characters
+        function formatAssistantText(raw) {
+            const escaped = escHtml(raw || '');
+            const lines = escaped.split(/\r?\n/);
+            let html = '';
+            let inList = false;
+
+            const inlineFormat = (line) => line
+                .replace(/\*\*(.+?)\*\*/g, '<strong class="text-cs-text font-semibold">$1</strong>')
+                .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-cs-bg border border-cs-border text-[11px] font-mono text-cs-mint">$1</code>');
+
+            lines.forEach(line => {
+                const trimmed = line.trim();
+                if (/^[-*]\s+/.test(trimmed)) {
+                    if (!inList) {
+                        html += '<ul class="list-disc pl-5 space-y-1 my-1.5">';
+                        inList = true;
+                    }
+                    html += '<li>' + inlineFormat(trimmed.replace(/^[-*]\s+/, '')) + '</li>';
+                } else {
+                    if (inList) {
+                        html += '</ul>';
+                        inList = false;
+                    }
+                    if (!trimmed) {
+                        html += '<div class="h-2"></div>';
+                    } else {
+                        html += '<p class="leading-relaxed">' + inlineFormat(trimmed) + '</p>';
+                    }
+                }
+            });
+            if (inList) html += '</ul>';
+            return html;
+        }
+
         const prepData = {
             'dsa': {
                 title: 'Top DSA Questions',
@@ -243,15 +370,15 @@
                 questions: [
                     {
                         q: 'Reverse a Linked List (Iterative & Recursive)',
-                        a: '<strong>Iterative:</strong> Use three pointers (`prev`, `curr`, `next`). Traverse the list, continuously pointing `curr.next` to `prev` and shifting all pointers forward.<br><br><strong>Recursive:</strong> Traverse to the end to find the new head. As the recursive calls return, set `head.next.next = head` and `head.next = null`.'
+                        a: '<strong>Iterative:</strong> Use three pointers (<code>prev</code>, <code>curr</code>, <code>next</code>). Traverse the list, continuously pointing <code>curr.next</code> to <code>prev</code> and shifting all pointers forward.<br><br><strong>Recursive:</strong> Traverse to the end to find the new head. As the recursive calls return, set <code>head.next.next = head</code> and <code>head.next = null</code>.'
                     },
                     {
                         q: 'Two Sum',
-                        a: '<strong>Optimal Approach (O(N) time, O(N) space):</strong> Use a Hash Map. As you iterate through the array, check if `target - current_element` exists in the map. If it exists, you have found the pair. If not, add the `current_element` and its index to the map.'
+                        a: '<strong>Optimal Approach (O(N) time, O(N) space):</strong> Use a Hash Map. As you iterate through the array, check if <code>target - current_element</code> exists in the map. If it exists, you have found the pair. If not, add the <code>current_element</code> and its index to the map.'
                     },
                     {
                         q: 'Detect Cycle in a Directed Graph',
-                        a: '<strong>DFS Approach:</strong> Maintain a `visited` array and a `recursion_stack` array. If you encounter a node that is already in the `recursion_stack`, a cycle exists.<br><br><strong>BFS (Kahn\\\'s Algorithm):</strong> Compute in-degrees of all vertices. Push vertices with 0 in-degree to a queue. Process and reduce in-degrees of neighbors. If the number of processed nodes is less than total nodes, a cycle exists.'
+                        a: '<strong>DFS Approach:</strong> Maintain a <code>visited</code> array and a <code>recursion_stack</code> array. If you encounter a node that is already in the <code>recursion_stack</code>, a cycle exists.<br><br><strong>BFS (Kahn\'s Algorithm):</strong> Compute in-degrees of all vertices. Push vertices with 0 in-degree to a queue. Process and reduce in-degrees of neighbors. If the number of processed nodes is less than total nodes, a cycle exists.'
                     },
                     {
                         q: 'Valid Parentheses',
@@ -309,15 +436,11 @@
             },
             'hr': {
                 title: 'Top HR & Behavioral Questions',
-                count: '4 Questions',
+                count: '3 Questions',
                 questions: [
                     {
-                        q: 'Tell me about a conflict with a teammate.',
-                        a: '<strong>Answer strategy (STAR method):</strong> Focus on your proactive communication. Explain the <strong>Situation</strong>, the <strong>Task</strong> you were trying to achieve, the <strong>Action</strong> you took to de-escalate (listening, finding common ground, compromising), and the positive <strong>Result</strong>.'
-                    },
-                    {
-                        q: 'What project are you most proud of?',
-                        a: '<strong>Answer strategy:</strong> Don\\\'t just describe what the team did; highlight your <em>specific contributions</em>. Discuss the technical challenges you overcame, the technologies you mastered, and the measurable impact (e.g., improved performance by X%, or delivered Y weeks early).'
+                        q: 'Tell me about a challenging project you worked on.',
+                        a: '<strong>Answer strategy:</strong> Don\'t just describe what the team did; highlight your <em>specific contributions</em>. Discuss the technical challenges you overcame, the technologies you mastered, and the measurable impact (e.g., improved performance by X%, or delivered Y weeks early).'
                     },
                     {
                         q: 'Tell me about a time you failed.',
@@ -331,60 +454,372 @@
             }
         };
 
+        let activePrepTab = 'assistant';
+        let activeMode = 'tutor';
+        let currentTopic = 'General Placement Prep';
+        let chatHistory = [];
+        let prepContext = { drives: [] };
+        let studentEmail = '';
+
+        function switchMainTab(tabName) {
+            activePrepTab = tabName;
+            document.querySelectorAll('.prep-panel').forEach(p => {
+                p.classList.add('hidden');
+                p.classList.remove('flex');
+            });
+            const target = document.getElementById(`panel-${tabName}`);
+            if (target) {
+                target.classList.remove('hidden');
+                target.classList.add('flex');
+            }
+            document.querySelectorAll('.prep-main-tab').forEach(btn => {
+                if (btn.dataset.prepTab === tabName) {
+                    btn.className = 'prep-main-tab px-4 py-2 rounded-lg text-xs font-bold bg-cs-mint text-[#0B1113] transition-all whitespace-nowrap';
+                } else {
+                    btn.className = 'prep-main-tab px-4 py-2 rounded-lg text-xs font-semibold text-cs-muted hover:text-cs-text bg-cs-card border border-cs-border transition-all whitespace-nowrap';
+                }
+            });
+        }
+
+        function setMode(mode) {
+            activeMode = mode;
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                if (btn.dataset.mode === mode) {
+                    btn.className = 'mode-btn px-3 py-2 rounded-lg text-xs font-bold bg-cs-mint/15 text-cs-mint border border-cs-mint/30 transition-all';
+                } else {
+                    btn.className = 'mode-btn px-3 py-2 rounded-lg text-xs font-semibold text-cs-muted hover:text-cs-text bg-cs-surface border border-cs-border transition-all';
+                }
+            });
+            const input = document.getElementById('chatInput');
+            if (input) {
+                if (mode === 'mock') input.placeholder = 'Type "start mock interview" or write your response to the interviewer question...';
+                else if (mode === 'review') input.placeholder = 'Paste your interview answer here to get STAR / technical feedback...';
+                else input.placeholder = 'Ask a DSA, Core CS, System Design, or company prep question...';
+            }
+            renderDefaultStarterChips();
+        }
+
+        function renderDefaultStarterChips() {
+            const selectedDriveId = document.getElementById('prepDriveSelect')?.value;
+            const drive = (prepContext.drives || []).find(d => String(d.id) === String(selectedDriveId));
+            const label = drive ? drive.companyName : 'my target company';
+            let chips;
+            if (activeMode === 'mock') {
+                chips = [
+                    `Start a mock technical interview for ${label}`,
+                    `Start a mock HR behavioral interview`,
+                    `Give me a medium DSA problem to solve aloud`
+                ];
+            } else if (activeMode === 'review') {
+                chips = [
+                    `Review my intro: I am a final-year B.Tech student experienced in Java and SQL...`,
+                    `How should I structure my main project explanation in 60 seconds?`
+                ];
+            } else {
+                chips = [
+                    `Build a focused prep plan for ${label}`,
+                    `Compare SQL indexing and ACID isolation levels for interviews`,
+                    `Walk me through optimal DSA patterns for campus OA rounds`
+                ];
+            }
+            renderStarterChips(chips);
+        }
+
+        function renderStarterChips(chips) {
+            const box = document.getElementById('starterChips');
+            if (!box) return;
+            box.innerHTML = '';
+            (chips || []).forEach(text => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'text-[11px] font-medium px-3 py-1.5 rounded-lg bg-cs-card border border-cs-border text-cs-muted hover:text-cs-mint hover:border-cs-mint/50 transition-colors text-left';
+                btn.textContent = text;
+                btn.addEventListener('click', () => sendChatMessage(text));
+                box.appendChild(btn);
+            });
+        }
+
+        function saveChatHistory() {
+            if (!studentEmail) return;
+            try {
+                localStorage.setItem(`cc_prepguide_chat_${studentEmail}`, JSON.stringify(chatHistory.slice(-24)));
+            } catch (e) {}
+        }
+
+        function renderChat() {
+            const container = document.getElementById('chatMessages');
+            if (!container) return;
+
+            if (!chatHistory.length) {
+                container.innerHTML = `
+                    <div class="my-auto max-w-xl mx-auto text-center py-8 px-4">
+                        <h2 class="font-poppins font-bold text-lg text-cs-text mb-2">CampSkil PrepGuide</h2>
+                        <p class="text-xs text-cs-muted leading-relaxed">
+                            Choose a campus drive and mode above to review concepts, run a step-by-step mock interview, or critique your draft answers against your skills and target role.
+                        </p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = chatHistory.map(turn => {
+                const isUser = turn.role === 'user';
+                if (isUser) {
+                    return `
+                        <div class="flex justify-end">
+                            <div class="max-w-2xl rounded-2xl rounded-tr-sm px-4 py-3 bg-cs-mint/15 border border-cs-mint/30 text-cs-text text-xs leading-relaxed whitespace-pre-wrap">${escHtml(turn.text)}</div>
+                        </div>
+                    `;
+                }
+                const modeLabel = turn.mode === 'mock' ? 'Mock Interviewer' : turn.mode === 'review' ? 'Answer Review' : 'Concept Tutor';
+                return `
+                    <div class="flex justify-start">
+                        <div class="max-w-3xl rounded-2xl rounded-tl-sm px-4 py-3.5 bg-cs-surface border border-cs-border text-xs text-cs-muted space-y-1">
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-cs-mint mb-1">${escHtml(modeLabel)}</div>
+                            ${formatAssistantText(turn.text)}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        async function sendChatMessage(overrideText) {
+            const input = document.getElementById('chatInput');
+            const btn = document.getElementById('sendChatBtn');
+            const message = (overrideText !== undefined ? overrideText : input.value).trim();
+            if (!message) return;
+
+            if (overrideText === undefined) input.value = '';
+            chatHistory.push({ role: 'user', text: message, mode: activeMode });
+            saveChatHistory();
+            renderChat();
+
+            const origBtnHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span>Thinking...</span> <i class="fa-solid fa-spinner fa-spin"></i>';
+
+            const driveId = document.getElementById('prepDriveSelect')?.value || null;
+            try {
+                const res = await fetch('/api/ai/prepguide/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        studentEmail,
+                        driveId,
+                        mode: activeMode,
+                        topic: currentTopic,
+                        message,
+                        history: chatHistory.slice(-10)
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    throw new Error(data.error || 'Could not reach PrepGuide service');
+                }
+                chatHistory.push({ role: 'assistant', text: data.reply || 'No response generated.', mode: data.mode || activeMode });
+                saveChatHistory();
+                renderChat();
+                updateEngineBadge(data.provider);
+                if (Array.isArray(data.suggestions) && data.suggestions.length) {
+                    renderStarterChips(data.suggestions);
+                }
+            } catch (err) {
+                chatHistory.push({ role: 'assistant', text: 'Unable to connect to the PrepGuide backend right now. Please verify the server is running and try again.', mode: activeMode });
+                renderChat();
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origBtnHtml;
+            }
+        }
+
+        function updateEngineBadge(provider) {
+            const badge = document.getElementById('aiEngineBadge');
+            if (!badge) return;
+            badge.classList.remove('hidden');
+            if (provider === 'gemini') {
+                badge.className = 'hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
+                badge.textContent = 'Gemini AI Connected';
+            } else {
+                badge.className = 'hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cs-mint/15 text-cs-mint border border-cs-mint/30';
+                badge.textContent = 'Built-in Prep Engine';
+            }
+        }
+
+        async function loadPrepContext() {
+            try {
+                const url = `/api/ai/prepguide/context${studentEmail ? '?studentEmail=' + encodeURIComponent(studentEmail) : ''}`;
+                const res = await fetch(url);
+                if (!res.ok) return;
+                prepContext = await res.json();
+                updateEngineBadge(prepContext.provider);
+
+                const drives = Array.isArray(prepContext.drives) ? prepContext.drives : [];
+                ['prepDriveSelect', 'practiceDriveSelect'].forEach(selId => {
+                    const sel = document.getElementById(selId);
+                    if (!sel) return;
+                    const prev = sel.value;
+                    sel.innerHTML = '<option value="">General Placement Prep</option>';
+                    drives.forEach(d => {
+                        const opt = document.createElement('option');
+                        opt.value = String(d.id);
+                        opt.textContent = `${d.companyName} — ${d.jobProfile}`;
+                        sel.appendChild(opt);
+                    });
+                    if ([...sel.options].some(o => o.value === prev)) sel.value = prev;
+                });
+
+                const ctxLine = document.getElementById('studentContextLine');
+                if (ctxLine) {
+                    const parts = [];
+                    if (prepContext.branch) parts.push(`${prepContext.degree || 'B.Tech'} ${prepContext.branch}`);
+                    if (prepContext.cgpa) parts.push(`CGPA ${prepContext.cgpa}`);
+                    if (prepContext.skills) parts.push(`Skills: ${prepContext.skills}`);
+                    ctxLine.textContent = parts.length ? parts.join(' · ') : 'Open drives loaded from placement database';
+                }
+                renderDefaultStarterChips();
+            } catch (e) {
+                console.warn('PrepGuide context unavailable:', e);
+            }
+        }
+
+        async function generatePracticeSet() {
+            const btn = document.getElementById('generateSetBtn');
+            const out = document.getElementById('practiceResults');
+            const driveId = document.getElementById('practiceDriveSelect')?.value || null;
+            const category = document.getElementById('practiceCategory')?.value || 'Technical & DSA';
+            const difficulty = document.getElementById('practiceDifficulty')?.value || 'Intermediate';
+
+            const origHtml = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Generating...';
+            out.innerHTML = '<div class="custom-card p-8 text-center text-xs text-cs-muted">Generating tailored practice questions...</div>';
+
+            try {
+                const res = await fetch('/api/ai/prepguide/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ studentEmail, driveId, category, difficulty })
+                });
+                const data = await res.json();
+                if (!res.ok) throw new Error(data.error || 'Failed to generate questions');
+                updateEngineBadge(data.provider);
+
+                const qs = Array.isArray(data.questions) ? data.questions : [];
+                if (!qs.length) {
+                    out.innerHTML = '<div class="custom-card p-8 text-center text-xs text-cs-muted">No questions generated. Try another category.</div>';
+                    return;
+                }
+
+                out.innerHTML = '';
+                qs.forEach((item, idx) => {
+                    const card = document.createElement('div');
+                    card.className = 'custom-card p-5 flex flex-col gap-3';
+                    const pts = Array.isArray(item.keyPoints) ? item.keyPoints : [];
+                    card.innerHTML = `
+                        <div class="flex items-start justify-between gap-4">
+                            <div class="flex items-start gap-3">
+                                <span class="w-6 h-6 rounded bg-cs-mint/20 text-cs-mint flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">Q${idx + 1}</span>
+                                <h4 class="font-bold text-sm text-cs-text leading-snug">${escHtml(item.question)}</h4>
+                            </div>
+                            <span class="text-[10px] font-bold px-2.5 py-1 rounded bg-cs-surface border border-cs-border text-cs-muted whitespace-nowrap">${escHtml(item.difficulty || difficulty)}</span>
+                        </div>
+                        <p class="text-xs text-cs-muted"><strong class="text-cs-text">Hint:</strong> ${escHtml(item.hint || '')}</p>
+                        ${pts.length ? `<ul class="list-disc pl-5 text-xs text-cs-muted space-y-1">${pts.map(p => `<li>${escHtml(p)}</li>`).join('')}</ul>` : ''}
+                        <div class="pt-2 border-t border-cs-border flex justify-end">
+                            <button type="button" class="mock-q-btn text-xs font-bold text-cs-mint hover:underline">Practice this in Mock Interview <i class="fa-solid fa-arrow-right ml-1 text-[10px]"></i></button>
+                        </div>
+                    `;
+                    card.querySelector('.mock-q-btn').addEventListener('click', () => {
+                        switchMainTab('assistant');
+                        setMode('mock');
+                        chatHistory.push({
+                            role: 'assistant',
+                            text: `**Practice Question:** ${item.question}\n\nWrite your answer below. I will review it and ask a follow-up.`,
+                            mode: 'mock'
+                        });
+                        saveChatHistory();
+                        renderChat();
+                        document.getElementById('chatInput')?.focus();
+                    });
+                    out.appendChild(card);
+                });
+            } catch (err) {
+                out.innerHTML = '<div class="custom-card p-6 text-center text-xs text-red-400">Could not load practice questions. Ensure the backend server is running.</div>';
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+
         function loadCategory(categoryId) {
             const data = prepData[categoryId];
             if (!data) return;
+            currentTopic = data.title;
 
-            // Update Header
             document.getElementById('prepTitle').textContent = data.title;
             document.getElementById('prepCount').textContent = data.count;
 
-            // Build Accordion HTML
-            let html = '';
+            const container = document.getElementById('accordionContainer');
+            container.innerHTML = '';
             data.questions.forEach((item, index) => {
-                html += `
-                <div class="custom-card overflow-hidden">
-                    <button class="w-full flex items-center justify-between p-5 focus:outline-none hover:bg-cs-surface transition-colors" onclick="this.nextElementSibling.classList.toggle('hidden'); this.querySelector('.chevron').classList.toggle('rotate-180')">
+                const wrapper = document.createElement('div');
+                wrapper.className = 'custom-card overflow-hidden';
+                wrapper.innerHTML = `
+                    <button class="w-full flex items-center justify-between p-5 focus:outline-none hover:bg-cs-surface transition-colors">
                         <div class="flex items-center gap-4 text-left">
                             <span class="w-6 h-6 rounded bg-cs-mint/20 text-cs-mint flex items-center justify-center text-xs font-bold shrink-0">Q${index + 1}</span>
-                            <span class="font-bold text-cs-text text-sm">${item.q}</span>
+                            <span class="font-bold text-cs-text text-sm">${escHtml(item.q)}</span>
                         </div>
                         <i class="fa-solid fa-chevron-down text-cs-faint text-xs transition-transform duration-300 chevron"></i>
                     </button>
                     <div class="p-5 pt-0 border-t border-cs-border hidden bg-cs-surface/50 transition-all duration-300">
                         <p class="text-xs text-cs-muted leading-relaxed mt-4">${item.a}</p>
+                        <div class="mt-4 pt-3 border-t border-cs-border flex justify-end">
+                            <button type="button" class="ask-ref-btn text-xs font-bold text-cs-mint hover:underline">Ask PrepGuide About This <i class="fa-solid fa-arrow-right ml-1 text-[10px]"></i></button>
+                        </div>
                     </div>
-                </div>`;
+                `;
+                const toggleBtn = wrapper.querySelector('button');
+                const body = toggleBtn.nextElementSibling;
+                toggleBtn.addEventListener('click', () => {
+                    body.classList.toggle('hidden');
+                    toggleBtn.querySelector('.chevron').classList.toggle('rotate-180');
+                });
+                wrapper.querySelector('.ask-ref-btn').addEventListener('click', () => {
+                    switchMainTab('assistant');
+                    setMode('tutor');
+                    sendChatMessage(`Explain "${item.q}" in depth with interview follow-up questions and pitfalls.`);
+                });
+                container.appendChild(wrapper);
             });
 
-            document.getElementById('accordionContainer').innerHTML = html;
-
-            // Update active state on buttons
             document.querySelectorAll('.cat-btn').forEach(btn => {
                 const icon = btn.dataset.icon;
                 if (btn.dataset.category === categoryId) {
-                    btn.className = "cat-btn w-full text-left p-4 custom-card border-l-2 border-cs-mint bg-cs-mint/5 flex items-center justify-between group transition-all";
-                    btn.querySelector('i:first-child').className = "fa-solid " + icon + " text-cs-mint w-5 text-center";
-                    btn.querySelector('span').className = "font-bold text-cs-text text-sm";
-                    btn.querySelector('i:last-child').className = "fa-solid fa-chevron-right text-cs-mint text-xs";
+                    btn.className = 'cat-btn w-full text-left p-4 custom-card border-l-2 border-cs-mint bg-cs-mint/5 flex items-center justify-between group transition-all';
+                    btn.querySelector('i:first-child').className = 'fa-solid ' + icon + ' text-cs-mint w-5 text-center';
+                    btn.querySelector('span').className = 'font-bold text-cs-text text-sm';
+                    btn.querySelector('i:last-child').className = 'fa-solid fa-chevron-right text-cs-mint text-xs';
                 } else {
-                    btn.className = "cat-btn w-full text-left p-4 custom-card border-transparent hover:border-cs-border hover:bg-cs-surface flex items-center justify-between group transition-all";
-                    btn.querySelector('i:first-child').className = "fa-solid " + icon + " text-cs-muted group-hover:text-cs-mint transition-colors w-5 text-center";
-                    btn.querySelector('span').className = "font-bold text-cs-muted group-hover:text-cs-text text-sm transition-colors";
-                    btn.querySelector('i:last-child').className = "fa-solid fa-chevron-right text-cs-faint group-hover:text-cs-mint text-xs transition-colors";
+                    btn.className = 'cat-btn w-full text-left p-4 custom-card border-transparent hover:border-cs-border hover:bg-cs-surface flex items-center justify-between group transition-all';
+                    btn.querySelector('i:first-child').className = 'fa-solid ' + icon + ' text-cs-muted group-hover:text-cs-mint transition-colors w-5 text-center';
+                    btn.querySelector('span').className = 'font-bold text-cs-muted group-hover:text-cs-text text-sm transition-colors';
+                    btn.querySelector('i:last-child').className = 'fa-solid fa-chevron-right text-cs-faint group-hover:text-cs-mint text-xs transition-colors';
                 }
             });
         }
 
-        document.addEventListener("DOMContentLoaded", () => {
+        document.addEventListener('DOMContentLoaded', () => {
             if (localStorage.getItem('cc_session') !== 'active') {
                 window.location.href = 'login.html'; return;
             }
 
-            let role = localStorage.getItem('cc_current_role') || "Student";
-            let details = JSON.parse(localStorage.getItem('cc_display_details')) || {};
-            let displayName = details["Name"] ? details["Name"].split(" ")[0] : role;
-            let displaySub = details["Dept"] ? `B.Tech ${details["Dept"]}` : role;
+            const role = localStorage.getItem('cc_current_role') || 'Student';
+            const details = JSON.parse(localStorage.getItem('cc_display_details')) || {};
+            studentEmail = (details['Email'] || '').toLowerCase().trim();
+            const displayName = details['Name'] ? details['Name'].split(' ')[0] : role;
+            const displaySub = details['Dept'] ? `B.Tech ${details['Dept']}` : role;
             
             document.getElementById('displayName').textContent = displayName;
             document.getElementById('displayRole').textContent = displaySub;
@@ -397,26 +832,30 @@
                 window.location.href = 'login.html';
             });
 
-            // Notification Logic
+            // Restore scoped chat history
+            if (studentEmail) {
+                try {
+                    const saved = JSON.parse(localStorage.getItem(`cc_prepguide_chat_${studentEmail}`) || '[]');
+                    if (Array.isArray(saved)) chatHistory = saved;
+                } catch (e) {}
+            }
+
+            // Notification Bell
             const bellBtn = document.getElementById('bellBtn');
             const notificationPopup = document.getElementById('notificationPopup');
-
             if (bellBtn && notificationPopup) {
                 bellBtn.addEventListener('click', (e) => {
                     e.stopPropagation();
-                    if (notificationPopup.classList.contains('hidden')) {
-                        notificationPopup.classList.remove('hidden'); notificationPopup.classList.add('flex');
-                    } else {
-                        notificationPopup.classList.add('hidden'); notificationPopup.classList.remove('flex');
-                    }
+                    notificationPopup.classList.toggle('hidden');
+                    notificationPopup.classList.toggle('flex');
                 });
                 document.addEventListener('click', (e) => {
                     if (!notificationPopup.contains(e.target) && !bellBtn.contains(e.target)) {
-                        notificationPopup.classList.add('hidden'); notificationPopup.classList.remove('flex');
+                        notificationPopup.classList.add('hidden');
+                        notificationPopup.classList.remove('flex');
                     }
                 });
             }
-
 
             // Off-Campus Sidebar Logic
             const offCampusToggle = document.getElementById('offCampusToggle');
@@ -424,25 +863,64 @@
             const offCampusChevron = document.getElementById('offCampusChevron');
             if (offCampusToggle) {
                 offCampusToggle.addEventListener('click', () => {
-                    offCampusMenu.classList.toggle('hidden'); offCampusMenu.classList.toggle('flex'); offCampusChevron.classList.toggle('rotate-180');
+                    offCampusMenu.classList.toggle('hidden');
+                    offCampusMenu.classList.toggle('flex');
+                    offCampusChevron.classList.toggle('rotate-180');
                 });
             }
 
-            // --- FOOLPROOF OFF-CAMPUS LINKS ENGINE ---
             function generateOffCampusLinks() {
-                const emailKey = (details["Email"] || '').toLowerCase().trim();
-                const targetRole = (emailKey && localStorage.getItem(`cc_target_role_${emailKey}`)) || 'Software Engineer';
+                const targetRole = (studentEmail && localStorage.getItem(`cc_target_role_${studentEmail}`)) || 'Software Engineer';
                 const encodedRole = encodeURIComponent(targetRole);
-                const dashRole = targetRole.toLowerCase().replace(/\s+/g, '-'); 
-
+                const dashRole = targetRole.toLowerCase().replace(/\s+/g, '-');
                 document.getElementById('linkLinkedin').href = `https://www.linkedin.com/jobs/search/?keywords=${encodedRole}`;
                 document.getElementById('linkNaukri').href = `https://www.naukri.com/${dashRole}-jobs`;
                 document.getElementById('linkWellfound').href = `https://wellfound.com/role/${dashRole}`;
             }
 
-            // Generate links immediately on page load
+            // Tab & Mode bindings
+            document.querySelectorAll('.prep-main-tab').forEach(btn => {
+                btn.addEventListener('click', () => switchMainTab(btn.dataset.prepTab));
+            });
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => setMode(btn.dataset.mode));
+            });
+
+            // Sync both drive dropdowns cleanly
+            const prepSel = document.getElementById('prepDriveSelect');
+            const pracSel = document.getElementById('practiceDriveSelect');
+            prepSel.addEventListener('change', () => {
+                pracSel.value = prepSel.value;
+                renderDefaultStarterChips();
+            });
+            pracSel.addEventListener('change', () => {
+                prepSel.value = pracSel.value;
+                renderDefaultStarterChips();
+            });
+
+            document.getElementById('chatForm').addEventListener('submit', (e) => {
+                e.preventDefault();
+                sendChatMessage();
+            });
+            document.getElementById('chatInput').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    sendChatMessage();
+                }
+            });
+            document.getElementById('clearChatBtn').addEventListener('click', () => {
+                chatHistory = [];
+                if (studentEmail) localStorage.removeItem(`cc_prepguide_chat_${studentEmail}`);
+                renderChat();
+                renderDefaultStarterChips();
+            });
+            document.getElementById('generateSetBtn').addEventListener('click', generatePracticeSet);
+
             generateOffCampusLinks();
             loadCategory('dsa');
+            setMode('tutor');
+            renderChat();
+            loadPrepContext();
         });
     </script>
 <script src="/app-api.js"></script>
