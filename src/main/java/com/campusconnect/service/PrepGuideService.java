@@ -30,7 +30,7 @@ public class PrepGuideService {
     @Value("${campskil.ai.api-key:}")
     private String configuredApiKey;
 
-    @Value("${campskil.ai.model:gemini-2.5-flash}")
+    @Value("${campskil.ai.model:gemini-3.5-flash-lite}")
     private String modelName;
 
     public PrepGuideService(
@@ -269,15 +269,11 @@ public class PrepGuideService {
         body.put("contents", contents);
         body.put("generationConfig", Map.of("temperature", 0.6, "maxOutputTokens", 900));
 
-        String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + modelName + ":generateContent?key=" + apiKey;
-        HttpRequest req = HttpRequest.newBuilder()
-                .uri(URI.create(endpoint))
-                .timeout(Duration.ofSeconds(25))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
-                .build();
-
-        HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+        String targetModel = (modelName == null || modelName.isBlank()) ? "gemini-3.5-flash-lite" : modelName.replaceFirst("^models/", "").trim();
+        HttpResponse<String> res = sendGeminiRequest(targetModel, apiKey, body);
+        if (res.statusCode() == 404 && !"gemini-flash-latest".equals(targetModel)) {
+            res = sendGeminiRequest("gemini-flash-latest", apiKey, body);
+        }
         if (res.statusCode() < 200 || res.statusCode() >= 300) {
             throw new IllegalStateException("Gemini API HTTP " + res.statusCode());
         }
@@ -285,6 +281,18 @@ public class PrepGuideService {
         JsonNode root = objectMapper.readTree(res.body());
         JsonNode textNode = root.path("candidates").path(0).path("content").path("parts").path(0).path("text");
         return textNode.isMissingNode() ? "" : textNode.asText("");
+    }
+
+    private HttpResponse<String> sendGeminiRequest(String model, String apiKey, Map<String, Object> body) throws Exception {
+        String endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create(endpoint))
+                .timeout(Duration.ofSeconds(25))
+                .header("Content-Type", "application/json")
+                .header("x-goog-api-key", apiKey)
+                .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(body)))
+                .build();
+        return httpClient.send(req, HttpResponse.BodyHandlers.ofString());
     }
 
     private List<Map<String, Object>> generateViaGemini(
