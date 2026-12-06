@@ -84,7 +84,7 @@
                     <i class="fa-solid fa-gauge-high w-5 text-center"></i> Overview
                 </button>
                 <button data-tab="tpo-requests" class="nav-tab flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full">
-                    <i class="fa-solid fa-user-shield w-5 text-center"></i> TPO Approvals
+                    <i class="fa-solid fa-user-check w-5 text-center"></i> TPO Approvals
                     <span id="sidebarPendingBadge" class="hidden ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-400">0</span>
                 </button>
                 <button data-tab="users" class="nav-tab flex items-center gap-3 px-4 py-3 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl font-medium transition-all text-left w-full">
@@ -96,8 +96,8 @@
             </nav>
 
             <div id="superAdminGateway" class="hidden">
-                <p class="text-[11px] font-bold text-purple-300 uppercase tracking-wider mt-8 mb-3 flex items-center gap-1.5">
-                    <i class="fa-solid fa-crown"></i> Owner Multi-Role Gateway
+                <p class="text-[11px] font-bold text-purple-300 uppercase tracking-wider mt-8 mb-3">
+                    Owner Multi-Role Gateway
                 </p>
                 <div class="flex flex-col gap-1.5">
                     <button type="button" onclick="window.CampSkilAPI && window.CampSkilAPI.switchPortalRole('Student')" class="flex items-center gap-3 px-4 py-2.5 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl text-xs font-semibold transition-all text-left w-full">
@@ -107,7 +107,7 @@
                         <i class="fa-solid fa-briefcase w-5 text-center"></i> Test TPO Portal
                     </button>
                     <button type="button" onclick="window.CampSkilAPI && window.CampSkilAPI.switchPortalRole('Admin')" class="flex items-center gap-3 px-4 py-2.5 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl text-xs font-semibold transition-all text-left w-full">
-                        <i class="fa-solid fa-shield-halved w-5 text-center"></i> Preview as Admin
+                        <i class="fa-solid fa-user-gear w-5 text-center"></i> Preview as Admin
                     </button>
                     <a href="/h2-console" target="_blank" class="flex items-center gap-3 px-4 py-2.5 text-cs-muted hover:text-cs-mint hover:bg-cs-mint/5 rounded-xl text-xs font-semibold transition-all">
                         <i class="fa-solid fa-database w-5 text-center"></i> H2 DB Console
@@ -129,8 +129,8 @@
         <header class="h-20 bg-cs-bg border-b border-cs-border flex items-center justify-between px-6 lg:px-8 shrink-0 z-30">
             <div class="flex items-center gap-3">
                 <h1 id="pageTitle" class="font-poppins font-bold text-xl text-cs-text tracking-tight">Admin Control Center</h1>
-                <span id="headerRoleBadge" class="hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">
-                    <i class="fa-solid fa-crown"></i> Super Admin
+                <span id="headerRoleBadge" class="hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                    Super Admin
                 </span>
             </div>
 
@@ -747,14 +747,14 @@
             }
             if (badgeEl) {
                 if (isOwnerSuperAdmin) {
-                    badgeEl.className = 'hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30';
-                    badgeEl.innerHTML = '<i class="fa-solid fa-crown"></i> Owner Super Admin';
+                    badgeEl.className = 'hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30';
+                    badgeEl.textContent = 'Owner Super Admin';
                 } else if (actorIsSuperAdmin) {
-                    badgeEl.className = 'hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30';
-                    badgeEl.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Super Admin';
+                    badgeEl.className = 'hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-purple-500/15 text-purple-300 border border-purple-500/30';
+                    badgeEl.textContent = 'Super Admin';
                 } else {
-                    badgeEl.className = 'hidden sm:inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cs-mint/15 text-cs-mint border border-cs-mint/30';
-                    badgeEl.innerHTML = '<i class="fa-solid fa-shield-halved"></i> Admin';
+                    badgeEl.className = 'hidden sm:inline-flex items-center text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-cs-mint/15 text-cs-mint border border-cs-mint/30';
+                    badgeEl.textContent = 'Admin';
                 }
             }
             if (!actorIsSuperAdmin) {
